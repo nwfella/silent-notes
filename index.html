@@ -1,0 +1,1374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Quiet Notes</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f5d50'/%3E%3Cpath d='M10 10h12M10 16h12M10 22h7' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --bg:#f5f4f0; --panel:#ffffff; --ink:#1e1d1a; --muted:#78746c; --faint:#a6a196; --line:#e8e4dc; --line-strong:#d9d4c9;
+  --accent:#2f5d50; --accent-hover:#274d43; --accent-soft:#e7f0ec;
+  --danger:#a8382c; --danger-hover:#8e2e24; --danger-soft:#f9eae7;
+  --warn-bg:#f7ecd9; --warn-ink:#82551a;
+  --sans:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- generic controls ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;border-radius:9px;padding:9px 14px;font-weight:600;font-size:14px;cursor:pointer;background:transparent;transition:background .15s,border-color .15s,color .15s;white-space:nowrap}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent-hover)}
+.btn.ghost{border-color:var(--line-strong);color:var(--ink);background:var(--panel)}
+.btn.ghost:hover{background:#f6f4ef}
+.btn.danger{background:var(--danger);color:#fff}
+.btn.danger:hover{background:var(--danger-hover)}
+.btn.danger-text{color:var(--danger)}
+.btn.danger-text:hover{background:var(--danger-soft)}
+.btn:disabled{opacity:.55;cursor:default}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;border:none;background:transparent;color:var(--muted);cursor:pointer;padding:0}
+.icon-btn:hover{background:#efede7;color:var(--ink)}
+.text-input,.select{width:100%;border:1px solid var(--line-strong);background:#fff;border-radius:9px;padding:10px 12px;font-size:15px}
+.text-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,93,80,.14)}
+.select{width:auto;padding:7px 10px;font-size:14px;cursor:pointer}
+.err{margin:10px 0 0;color:var(--danger);font-size:13.5px}
+.muted{color:var(--muted)}
+
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-weight:700;font-size:17px;letter-spacing:.1px}
+.brand svg{color:var(--accent);flex:none}
+.mark-lg{width:40px;height:40px}
+
+/* ---------- centered screens (welcome / lock) ---------- */
+.screen.center{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px}
+.card{width:100%;max-width:460px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:34px 32px 30px;box-shadow:0 1px 2px rgba(30,29,26,.04),0 12px 32px rgba(30,29,26,.05)}
+.card h1{font-family:var(--serif);font-size:25px;line-height:1.22;margin:18px 0 8px;letter-spacing:-.2px}
+.card .lead{margin:0 0 22px;color:var(--muted);font-size:14.5px}
+
+.choice{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;border:1.5px solid var(--line);border-radius:12px;background:#fff;padding:15px 16px;cursor:pointer;transition:border-color .15s,background .15s;margin-bottom:10px}
+.choice:hover{border-color:var(--accent);background:#fbfdfc}
+.choice-name{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px}
+.choice-desc{color:var(--muted);font-size:13.5px;line-height:1.45}
+.badge{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border-radius:99px;padding:2px 8px}
+.banner{border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:14px;background:var(--warn-bg);color:var(--warn-ink)}
+.card form .field{margin-bottom:12px}
+.card label,.dlg label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:5px}
+.row-end{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:18px}
+.link-btn{border:none;background:none;padding:0;color:var(--muted);font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.link-btn:hover{color:var(--ink)}
+.welcome-foot{margin:18px 0 0;text-align:center}
+
+/* ---------- workspace ---------- */
+.workspace{display:grid;grid-template-columns:300px minmax(0,1fr);height:100vh;height:100dvh;background:var(--panel)}
+.sidebar{display:flex;flex-direction:column;min-width:0;background:#faf9f6;border-right:1px solid var(--line)}
+.side-head{display:flex;align-items:center;justify-content:space-between;padding:16px 14px 10px 18px}
+.side-head-actions{display:flex;gap:2px}
+.side-tools{padding:4px 14px 10px;display:flex;flex-direction:column;gap:8px}
+.side-tools .text-input{padding:8px 11px;font-size:14px;background:#fff}
+.note-list{list-style:none;margin:0;padding:4px 10px 10px;flex:1;overflow-y:auto;min-height:0}
+.note-list li{margin:0}
+.note-empty{padding:18px 10px;color:var(--muted);font-size:13.5px;line-height:1.5}
+.note-item{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:none;background:transparent;border-radius:10px;padding:10px 11px;cursor:pointer;position:relative}
+.note-item:hover{background:#f0eee8}
+.note-item.selected{background:var(--accent-soft)}
+.ni-title{font-weight:600;font-size:14px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;word-break:break-word;padding-right:4px}
+.ni-preview{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.4;word-break:break-word}
+.ni-time{font-size:11.5px;color:var(--faint);margin-top:2px}
+.side-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px 14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.chip{font-size:11.5px;font-weight:700;border-radius:99px;padding:3px 9px;letter-spacing:.2px}
+.chip-secure{background:var(--accent-soft);color:var(--accent)}
+.chip-open{background:var(--warn-bg);color:var(--warn-ink)}
+
+.editor{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--panel)}
+.empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--muted);padding:32px;gap:6px}
+.empty-state svg{color:var(--faint);margin-bottom:6px}
+.empty-state strong{color:var(--ink);font-family:var(--serif);font-size:19px;font-weight:600}
+.empty-state span{font-size:13.5px;max-width:280px}
+.editor-wrap{flex:1;display:flex;flex-direction:column;min-height:0;padding:14px 34px 0}
+.ed-bar{display:flex;align-items:center;gap:10px;min-height:34px}
+.ed-bar .back{display:none;margin-left:-8px}
+.ed-meta{font-size:12.5px;color:var(--faint);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.save-status{font-size:12.5px;color:var(--muted);margin-left:auto;white-space:nowrap}
+.ed-bar #btnDelete{padding:5px 10px;font-size:13px;margin-right:-6px}
+.note-title{width:100%;border:none;background:transparent;font-family:var(--serif);font-size:27px;font-weight:700;line-height:1.25;padding:16px 0 6px;letter-spacing:-.2px}
+.note-title:focus{outline:none}
+.note-title::placeholder{color:#c3bfb5}
+.note-body{flex:1;width:100%;border:none;background:transparent;resize:none;font-size:16px;line-height:1.65;padding:6px 0 28px;min-height:0}
+.note-body:focus{outline:none}
+.note-body::placeholder{color:#c3bfb5}
+
+/* ---------- dialogs ---------- */
+.dlg{border:none;border-radius:16px;padding:24px 26px 20px;width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow-y:auto;background:var(--panel);color:var(--ink);box-shadow:0 22px 70px rgba(24,23,21,.22)}
+.dlg::backdrop{background:rgba(24,23,21,.36)}
+.dlg-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.dlg h2{font-family:var(--serif);font-size:21px;margin:0;letter-spacing:-.1px}
+.dlg-lead{color:var(--muted);font-size:13.5px;line-height:1.55;margin:6px 0 16px}
+.dlg form .field{margin-bottom:12px}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.set-row:last-child{border-bottom:none}
+.set-text{flex:1;min-width:170px}
+.set-label{font-weight:600;font-size:14.5px}
+.set-sub{font-size:12.5px;color:var(--muted);line-height:1.45;margin-top:1px}
+.set-actions{display:flex;gap:8px;flex-wrap:wrap}
+.dlg-foot{font-size:12px;color:var(--faint);margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line)}
+.dlg-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.tip{font-size:12px;color:var(--muted);margin:4px 0 0;line-height:1.45}
+
+/* ---------- toasts ---------- */
+.toasts{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:50;pointer-events:none;width:max-content;max-width:calc(100vw - 32px)}
+.toast{background:#2a2926;color:#f5f4f0;border-radius:10px;padding:9px 14px;font-size:13.5px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.18);transition:opacity .3s;max-width:100%}
+.toast.warn{background:#6d4a15}
+.toast.err{background:#8e2e24}
+.toast.out{opacity:0}
+
+/* ---------- responsive ---------- */
+@media (max-width:760px){
+  .workspace{grid-template-columns:1fr}
+  .workspace .editor{display:none}
+  .workspace.editing .sidebar{display:none}
+  .workspace.editing .editor{display:flex}
+  .editor-wrap{padding:10px 20px 0}
+  .ed-bar .back{display:inline-flex;font-size:19px}
+  .note-title{font-size:23px}
+  .card{padding:28px 22px 24px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ WELCOME ============ -->
+  <section id="screenWelcome" class="screen center" hidden>
+    <div class="card">
+      <div id="welcomeHome">
+        <div class="brand"><svg class="mark-lg" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="3" width="22" height="26" rx="4"/><path d="M11 11h10M11 16h10M11 21h6"/></svg><span>Quiet Notes</span></div>
+        <h1>Notes that stay on your device.</h1>
+        <p class="lead">Saved in this browser only. No account, no cloud, no tracking — nothing ever leaves this page.</p>
+        <p id="welcomeWarn" class="banner" hidden></p>
+        <button type="button" class="choice" id="choicePlain">
+          <span class="choice-name">Just notes</span>
+          <span class="choice-desc">Saved in this browser, not encrypted. Good for quick notes that aren't private.</span>
+        </button>
+        <button type="button" class="choice" id="choiceEnc">
+          <span class="choice-name">Passphrase-protected <span class="badge">Recommended</span></span>
+          <span class="choice-desc">Encrypted with AES-256-GCM. You enter a passphrase each time you open it.</span>
+        </button>
+        <p class="welcome-foot"><button type="button" class="link-btn" id="btnImportFromWelcome">Import a backup instead</button></p>
+      </div>
+
+      <div id="welcomeEnc" hidden>
+        <div class="brand"><svg class="mark-lg" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="3" width="22" height="26" rx="4"/><path d="M11 11h10M11 16h10M11 21h6"/></svg><span>Quiet Notes</span></div>
+        <h1>Protect your notes.</h1>
+        <p class="lead">Your notes are encrypted with a key derived from this passphrase. There is no way to recover them if you forget it.</p>
+        <form id="formWelcomeEnc" novalidate>
+          <div class="field"><label for="wePass">Passphrase</label><input class="text-input" id="wePass" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="none" minlength="8" placeholder="At least 8 characters"></div>
+          <div class="field"><label for="wePass2">Confirm passphrase</label><input class="text-input" id="wePass2" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="none"></div>
+          <div class="field"><label for="weStrength">Unlock strength</label>
+            <select class="select" id="weStrength" style="width:100%">
+              <option value="fast">Fast — about 0.3 s to unlock</option>
+              <option value="standard" selected>Standard — about 1 s to unlock</option>
+              <option value="paranoid">Paranoid — about 2 s to unlock</option>
+            </select>
+            <p class="tip">Stronger slows down guessing. All use AES-256-GCM.</p>
+          </div>
+          <p class="err" id="weErr" hidden></p>
+          <div class="row-end">
+            <button type="button" class="link-btn" id="btnWelcomeBack">Back</button>
+            <button type="submit" class="btn primary" id="weSubmit">Create encrypted vault</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ LOCK ============ -->
+  <section id="screenLock" class="screen center" hidden>
+    <div class="card">
+      <div class="brand"><svg class="mark-lg" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="3" width="22" height="26" rx="4"/><path d="M11 11h10M11 16h10M11 21h6"/></svg><span>Quiet Notes</span></div>
+      <h1>This vault is locked.</h1>
+      <p class="lead">Enter your passphrase to decrypt your notes in this tab.</p>
+      <form id="formLock" novalidate>
+        <div class="field"><label for="lockPass">Passphrase</label><input class="text-input" id="lockPass" type="password" autocomplete="current-password" spellcheck="false" autocapitalize="none"></div>
+        <p class="err" id="lockError" hidden></p>
+        <div class="row-end">
+          <span class="muted" style="font-size:12px">Your passphrase never leaves this page.</span>
+          <button type="submit" class="btn primary" id="lockBtn">Unlock</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ WORKSPACE ============ -->
+  <main id="screenApp" class="workspace" hidden>
+    <aside class="sidebar">
+      <header class="side-head">
+        <div class="brand"><svg viewBox="0 0 32 32" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="3" width="22" height="26" rx="4"/><path d="M11 11h10M11 16h10M11 21h6"/></svg><span>Quiet Notes</span></div>
+        <div class="side-head-actions">
+          <button type="button" class="icon-btn" id="btnLock" aria-label="Lock now" title="Lock now" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+          <button type="button" class="icon-btn" id="btnSettings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+        </div>
+      </header>
+      <div class="side-tools">
+        <input class="text-input" id="searchInput" type="search" placeholder="Search notes" aria-label="Search notes" autocomplete="off">
+        <button type="button" class="btn primary" id="btnNewNote" style="width:100%">+ New note</button>
+      </div>
+      <ul class="note-list" id="noteList"></ul>
+      <footer class="side-foot"><span id="noteCount"></span><span class="chip chip-open" id="modeChip">Unencrypted</span></footer>
+    </aside>
+
+    <section class="editor" id="editorPane">
+      <div class="empty-state" id="emptyState">
+        <svg viewBox="0 0 32 32" width="42" height="42" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="3" width="22" height="26" rx="4"/><path d="M11 11h10M11 16h10M11 21h6"/></svg>
+        <strong>Nothing open</strong>
+        <span>Pick a note from the list, or create a new one to start writing.</span>
+      </div>
+      <div class="editor-wrap" id="editorWrap" hidden>
+        <div class="ed-bar">
+          <button type="button" class="icon-btn back" id="btnBack" aria-label="Back to notes">←</button>
+          <span class="ed-meta" id="edMeta"></span>
+          <span class="save-status" id="saveStatus" aria-live="polite"></span>
+          <button type="button" class="btn ghost danger-text" id="btnDelete">Delete</button>
+        </div>
+        <input class="note-title" id="noteTitle" placeholder="Title" aria-label="Note title" autocomplete="off">
+        <textarea class="note-body" id="noteBody" placeholder="Start writing…" aria-label="Note body"></textarea>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ DIALOGS ============ -->
+<dialog id="dlgSettings" class="dlg">
+  <div class="dlg-head"><h2>Settings</h2><button type="button" class="icon-btn" id="btnCloseSettings" aria-label="Close settings">✕</button></div>
+  <div class="set-row">
+    <div class="set-text"><div class="set-label">Privacy</div><div class="set-sub" id="setModeText"></div></div>
+  </div>
+  <div class="set-row" id="rowSecPlain">
+    <div class="set-text"><div class="set-label">Encrypt my notes</div><div class="set-sub">Protect notes with a passphrase. AES-256-GCM, PBKDF2-SHA256.</div></div>
+    <button type="button" class="btn primary" id="btnEnableEnc">Turn on</button>
+  </div>
+  <div class="set-row" id="rowSecEncrypted" hidden>
+    <div class="set-text"><div class="set-label">Passphrase</div><div class="set-sub">Changing it re-encrypts every note.</div></div>
+    <button type="button" class="btn ghost" id="btnChangePass">Change</button>
+  </div>
+  <div class="set-row" id="rowAutoLock" hidden>
+    <div class="set-text"><div class="set-label">Lock when idle</div><div class="set-sub">Closing the tab always locks.</div></div>
+    <select class="select" id="autoLockSelect" aria-label="Auto-lock timer">
+      <option value="5">after 5 min</option>
+      <option value="15">after 15 min</option>
+      <option value="never">never</option>
+    </select>
+  </div>
+  <div class="set-row">
+    <div class="set-text"><div class="set-label">Backup</div><div class="set-sub">Export a file to keep anywhere. Import it to restore or move notes.</div></div>
+    <div class="set-actions"><button type="button" class="btn ghost" id="btnExport">Export</button><button type="button" class="btn ghost" id="btnImport">Import</button></div>
+  </div>
+  <div class="set-row">
+    <div class="set-text"><div class="set-label">Delete all notes</div><div class="set-sub">Removes every note from this browser.</div></div>
+    <button type="button" class="btn ghost danger-text" id="btnEraseAll">Delete all</button>
+  </div>
+  <div class="set-row" id="rowSecOff" hidden>
+    <div class="set-text"><div class="set-label">Turn off encryption</div><div class="set-sub">Notes will be saved unencrypted in this browser.</div></div>
+    <button type="button" class="btn ghost danger-text" id="btnDisableEnc">Turn off</button>
+  </div>
+  <p class="dlg-foot">Quiet Notes · works offline · vault format quietnotes.vault/1</p>
+</dialog>
+
+<dialog id="dlgEnable" class="dlg">
+  <h2>Turn on encryption</h2>
+  <p class="dlg-lead">Your notes will be encrypted with AES-256-GCM using a key derived from your passphrase. If you forget the passphrase, the notes cannot be recovered — there is no reset.</p>
+  <form id="formEnable" novalidate>
+    <div class="field"><label for="enPass">Passphrase</label><input class="text-input" id="enPass" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="none" minlength="8" placeholder="At least 8 characters"></div>
+    <div class="field"><label for="enPass2">Confirm passphrase</label><input class="text-input" id="enPass2" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="none"></div>
+    <div class="field"><label for="enStrength">Unlock strength</label>
+      <select class="select" id="enStrength" style="width:100%">
+        <option value="fast">Fast — about 0.3 s to unlock</option>
+        <option value="standard" selected>Standard — about 1 s to unlock</option>
+        <option value="paranoid">Paranoid — about 2 s to unlock</option>
+      </select>
+    </div>
+    <p class="err" id="enErr" hidden></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn ghost" id="btnCancelEnable">Cancel</button>
+      <button type="submit" class="btn primary" id="enSubmit">Encrypt my notes</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgDisable" class="dlg">
+  <h2>Turn off encryption</h2>
+  <p class="dlg-lead">Your notes will be stored unencrypted in this browser. Anyone using this device will be able to read them. Enter your passphrase to confirm.</p>
+  <form id="formDisable" novalidate>
+    <div class="field"><label for="disPass">Passphrase</label><input class="text-input" id="disPass" type="password" autocomplete="current-password" spellcheck="false" autocapitalize="none"></div>
+    <p class="err" id="disErr" hidden></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn ghost" id="btnCancelDisable">Cancel</button>
+      <button type="submit" class="btn danger" id="disSubmit">Turn off encryption</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgChange" class="dlg">
+  <h2>Change passphrase</h2>
+  <p class="dlg-lead">Every note is re-encrypted with a fresh key. Your old passphrase stops working immediately.</p>
+  <form id="formChange" novalidate>
+    <div class="field"><label for="chCur">Current passphrase</label><input class="text-input" id="chCur" type="password" autocomplete="current-password" spellcheck="false" autocapitalize="none"></div>
+    <div class="field"><label for="chNew">New passphrase</label><input class="text-input" id="chNew" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="none" minlength="8" placeholder="At least 8 characters"></div>
+    <div class="field"><label for="chNew2">Confirm new passphrase</label><input class="text-input" id="chNew2" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="none"></div>
+    <div class="field"><label for="chStrength">Unlock strength</label>
+      <select class="select" id="chStrength" style="width:100%">
+        <option value="fast">Fast — about 0.3 s to unlock</option>
+        <option value="standard" selected>Standard — about 1 s to unlock</option>
+        <option value="paranoid">Paranoid — about 2 s to unlock</option>
+      </select>
+    </div>
+    <p class="err" id="chErr" hidden></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn ghost" id="btnCancelChange">Cancel</button>
+      <button type="submit" class="btn primary" id="chSubmit">Update passphrase</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgImport" class="dlg">
+  <h2>Encrypted backup</h2>
+  <p class="dlg-lead">This backup file is encrypted. Enter the passphrase that was used when it was exported.</p>
+  <form id="formImport" novalidate>
+    <div class="field"><label for="impPass">Passphrase</label><input class="text-input" id="impPass" type="password" autocomplete="current-password" spellcheck="false" autocapitalize="none"></div>
+    <p class="err" id="impErr" hidden></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn ghost" id="btnCancelImport">Cancel</button>
+      <button type="submit" class="btn primary" id="impSubmit">Decrypt backup</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgConfirm" class="dlg">
+  <h2 id="confTitle">Are you sure?</h2>
+  <p class="dlg-lead" id="confMsg"></p>
+  <div class="dlg-actions">
+    <button type="button" class="btn ghost" id="btnConfCancel">Cancel</button>
+    <button type="button" class="btn danger" id="btnConfOk">Confirm</button>
+  </div>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<input id="importFile" type="file" accept=".json,application/json" hidden>
+
+<script>
+/* CORE-START */
+const CORE = (function () {
+  'use strict';
+  const FORMAT = 'quietnotes.vault/1';
+  const STORAGE_KEY = 'quiet-notes/vault/v1';
+  const KDF = { fast: 210000, standard: 600000, paranoid: 1200000 };
+  const KDF_NAMES = ['fast', 'standard', 'paranoid'];
+  const AUTO_LOCK_MS = { '5': 300000, '15': 900000, never: 0 };
+  const AUTO_LOCK_IDS = ['5', '15', 'never'];
+  const DEFAULT_SETTINGS = { kdfCost: 'standard', autoLock: '15' };
+
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const AAD = enc.encode(FORMAT + '|encrypted');
+
+  function utf8(s) { return enc.encode(s); }
+  function fromUtf8(b) { return dec.decode(b); }
+  function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+
+  function randomBytes(n) {
+    const a = new Uint8Array(n);
+    for (let i = 0; i < n; i += 65536) crypto.getRandomValues(a.subarray(i, Math.min(n, i + 65536)));
+    return a;
+  }
+  function b64encode(bytes) {
+    let s = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      s += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(s);
+  }
+  function b64decode(str) {
+    const bin = atob(str);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  /* ---- settings / payload ---- */
+  function normalizeSettings(s) {
+    const src = isObj(s) ? s : {};
+    return {
+      kdfCost: KDF[src.kdfCost] ? src.kdfCost : DEFAULT_SETTINGS.kdfCost,
+      autoLock: AUTO_LOCK_IDS.indexOf(src.autoLock) >= 0 ? src.autoLock : DEFAULT_SETTINGS.autoLock
+    };
+  }
+  function emptyPayload() {
+    return { app: 'quiet-notes', version: 1, settings: normalizeSettings(null), notes: [] };
+  }
+  function normalizePayload(p) {
+    const notes = (Array.isArray(p.notes) ? p.notes : []).map(function (raw) {
+      const n = isObj(raw) ? raw : {};
+      const t = typeof n.updated === 'number' ? n.updated : Date.now();
+      return {
+        id: typeof n.id === 'string' && n.id ? n.id : newId(),
+        title: typeof n.title === 'string' ? n.title : '',
+        body: typeof n.body === 'string' ? n.body : '',
+        created: typeof n.created === 'number' ? n.created : t,
+        updated: t
+      };
+    });
+    return { app: 'quiet-notes', version: 1, settings: normalizeSettings(p.settings), notes: notes };
+  }
+  function snapshotPayload(p) {
+    return JSON.parse(JSON.stringify({
+      app: 'quiet-notes', version: 1,
+      settings: normalizeSettings(p.settings),
+      notes: p.notes
+    }));
+  }
+
+  /* ---- validation ---- */
+  function validatePayload(p) {
+    if (!isObj(p)) return { ok: false, error: 'payload is not an object' };
+    if (p.app !== 'quiet-notes' || p.version !== 1) return { ok: false, error: 'unsupported payload' };
+    if (!Array.isArray(p.notes)) return { ok: false, error: 'notes is not an array' };
+    for (let i = 0; i < p.notes.length; i++) {
+      const n = p.notes[i];
+      if (!isObj(n) || typeof n.id !== 'string' || typeof n.title !== 'string' || typeof n.body !== 'string') {
+        return { ok: false, error: 'malformed note at index ' + i };
+      }
+    }
+    return { ok: true };
+  }
+  function validateEnvelope(env) {
+    if (!isObj(env)) return { ok: false, error: 'not an object' };
+    if (env.format !== FORMAT) return { ok: false, error: 'unrecognised format' };
+    if (env.mode === 'plain') {
+      const vp = validatePayload(env.payload);
+      return vp.ok ? { ok: true } : { ok: false, error: vp.error };
+    }
+    if (env.mode === 'encrypted') {
+      if (!isObj(env.kdf) || env.kdf.name !== 'PBKDF2' || env.kdf.hash !== 'SHA-256') {
+        return { ok: false, error: 'unsupported key derivation' };
+      }
+      const it = env.kdf.iterations;
+      if (!Number.isInteger(it) || it < 10000 || it > 10000000) return { ok: false, error: 'bad iteration count' };
+      if (typeof env.salt !== 'string' || typeof env.iv !== 'string' || typeof env.ct !== 'string') {
+        return { ok: false, error: 'missing crypto fields' };
+      }
+      try {
+        if (b64decode(env.salt).length !== 16) return { ok: false, error: 'bad salt length' };
+        if (b64decode(env.iv).length !== 12) return { ok: false, error: 'bad iv length' };
+        if (b64decode(env.ct).length < 17) return { ok: false, error: 'ciphertext too short' };
+      } catch (e) { return { ok: false, error: 'bad base64' }; }
+      return { ok: true };
+    }
+    return { ok: false, error: 'unknown mode' };
+  }
+
+  /* ---- crypto ---- */
+  async function deriveKey(passphrase, salt, iterations) {
+    const base = await crypto.subtle.importKey('raw', utf8(passphrase), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: salt, iterations: iterations, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']
+    );
+  }
+  async function encryptPayload(payload, passphrase, cost) {
+    const iterations = KDF[cost];
+    if (!iterations) throw new Error('Unknown unlock strength');
+    const salt = randomBytes(16);
+    const iv = randomBytes(12);
+    const key = await deriveKey(passphrase, salt, iterations);
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: AAD }, key, utf8(JSON.stringify(payload)));
+    const envelope = {
+      format: FORMAT, mode: 'encrypted',
+      kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations: iterations },
+      salt: b64encode(salt), iv: b64encode(iv), ct: b64encode(new Uint8Array(ct))
+    };
+    return { envelope: envelope, key: key };
+  }
+  async function encryptWithKey(payload, key, iterations, saltB64) {
+    const iv = randomBytes(12);
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: AAD }, key, utf8(JSON.stringify(payload)));
+    return {
+      format: FORMAT, mode: 'encrypted',
+      kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations: iterations },
+      salt: saltB64, iv: b64encode(iv), ct: b64encode(new Uint8Array(ct))
+    };
+  }
+  function plainEnvelope(payload) {
+    return { format: FORMAT, mode: 'plain', payload: payload };
+  }
+  async function decryptEnvelope(envelope, passphrase) {
+    const v = validateEnvelope(envelope);
+    if (!v.ok) throw new Error('Invalid vault (' + v.error + ')');
+    if (envelope.mode !== 'encrypted') throw new Error('Vault is not encrypted');
+    const salt = b64decode(envelope.salt);
+    const iv = b64decode(envelope.iv);
+    const ct = b64decode(envelope.ct);
+    const key = await deriveKey(passphrase, salt, envelope.kdf.iterations);
+    let pt;
+    try {
+      pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv, additionalData: AAD }, key, ct);
+    } catch (e) {
+      const err = new Error('Wrong passphrase');
+      err.code = 'WRONG_PASSPHRASE';
+      throw err;
+    }
+    let payload;
+    try { payload = JSON.parse(fromUtf8(pt)); } catch (e) { throw new Error('Corrupt vault payload'); }
+    const vp = validatePayload(payload);
+    if (!vp.ok) throw new Error('Invalid vault payload (' + vp.error + ')');
+    return { payload: payload, key: key };
+  }
+
+  /* ---- notes ---- */
+  function newId() {
+    const b = randomBytes(9);
+    let s = '';
+    for (let i = 0; i < b.length; i++) s += b[i].toString(16).padStart(2, '0');
+    return s;
+  }
+  function newNote(now) {
+    const t = typeof now === 'number' ? now : Date.now();
+    return { id: newId(), title: '', body: '', created: t, updated: t };
+  }
+  function titleOf(note) {
+    const t = (note.title || '').trim();
+    if (t) return t;
+    const lines = (note.body || '').split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const s = lines[i].trim();
+      if (s) return s.length > 60 ? s.slice(0, 60) + '…' : s;
+    }
+    return 'Untitled note';
+  }
+  function previewOf(note) {
+    const lines = (note.body || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+    const hasTitle = !!(note.title || '').trim();
+    const rest = (hasTitle ? lines : lines.slice(1)).join(' ');
+    if (!rest) return 'No additional text';
+    return rest.length > 90 ? rest.slice(0, 90) + '…' : rest;
+  }
+  function sortNotes(notes) {
+    return notes.slice().sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); });
+  }
+  function filterNotes(notes, query) {
+    const q = (query || '').trim().toLowerCase();
+    if (!q) return notes.slice();
+    return notes.filter(function (n) {
+      return ((n.title || '') + ' ' + (n.body || '')).toLowerCase().indexOf(q) >= 0;
+    });
+  }
+  function relTime(ts, now) {
+    const t = typeof now === 'number' ? now : Date.now();
+    const d = Math.max(0, t - ts);
+    if (d < 60000) return 'just now';
+    if (d < 3600000) return Math.floor(d / 60000) + 'm ago';
+    if (d < 86400000) return Math.floor(d / 3600000) + 'h ago';
+    if (d < 7 * 86400000) return Math.floor(d / 86400000) + 'd ago';
+    const dt = new Date(ts);
+    const p = function (x) { return String(x).padStart(2, '0'); };
+    return dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate());
+  }
+
+  return {
+    FORMAT: FORMAT, STORAGE_KEY: STORAGE_KEY, KDF: KDF, KDF_NAMES: KDF_NAMES,
+    AUTO_LOCK_MS: AUTO_LOCK_MS, AUTO_LOCK_IDS: AUTO_LOCK_IDS, DEFAULT_SETTINGS: DEFAULT_SETTINGS,
+    b64encode: b64encode, b64decode: b64decode, randomBytes: randomBytes,
+    normalizeSettings: normalizeSettings, normalizePayload: normalizePayload,
+    emptyPayload: emptyPayload, snapshotPayload: snapshotPayload,
+    validatePayload: validatePayload, validateEnvelope: validateEnvelope,
+    deriveKey: deriveKey, encryptPayload: encryptPayload, encryptWithKey: encryptWithKey,
+    plainEnvelope: plainEnvelope, decryptEnvelope: decryptEnvelope,
+    newId: newId, newNote: newNote, titleOf: titleOf, previewOf: previewOf,
+    sortNotes: sortNotes, filterNotes: filterNotes, relTime: relTime
+  };
+})();
+/* CORE-END */
+
+(function () {
+  'use strict';
+  const $ = function (id) { return document.getElementById(id); };
+  const C = CORE;
+
+  const S = {
+    screen: 'boot',      // welcome | lock | app
+    mode: null,          // plain | encrypted
+    key: null,           // CryptoKey (encrypted, unlocked only)
+    envelope: null,      // last written/parsed envelope
+    payload: null,       // { app, version, settings, notes }
+    selectedId: null,
+    query: '',
+    dirty: false
+  };
+
+  /* ================= helpers ================= */
+  function showScreen(name) {
+    S.screen = name;
+    $('screenWelcome').hidden = name !== 'welcome';
+    $('screenLock').hidden = name !== 'lock';
+    $('screenApp').hidden = name !== 'app';
+  }
+  function toast(msg, kind) {
+    const d = document.createElement('div');
+    d.className = 'toast' + (kind ? ' ' + kind : '');
+    d.textContent = msg;
+    $('toasts').appendChild(d);
+    setTimeout(function () { d.classList.add('out'); }, 3200);
+    setTimeout(function () { d.remove(); }, 3600);
+  }
+  function dateStamp() {
+    const d = new Date();
+    const p = function (x) { return String(x).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  /* ================= save pipeline ================= */
+  let saveTimer = null;
+  let saveChain = Promise.resolve();
+  let listTimer = null;
+
+  function setStatus(t) { $('saveStatus').textContent = t; }
+
+  function markDirty() {
+    if (S.screen !== 'app' || !S.payload) return;
+    S.dirty = true;
+    setStatus('Saving…');
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () { flushSave(); }, 300);
+  }
+  function flushSave() {
+    const p = saveChain.then(doSave);
+    saveChain = p.catch(function () {});
+    return p;
+  }
+  async function saveNow() {
+    clearTimeout(saveTimer);
+    await flushSave();
+  }
+  async function doSave() {
+    if (S.screen !== 'app' || !S.payload) return;
+    if (S.mode === 'encrypted' && !S.key) return;
+    if (!S.dirty) return; /* nothing changed: don't burn a fresh IV on an unchanged vault */
+    S.dirty = false;
+    const payload = C.snapshotPayload(S.payload);
+    const key = S.key;
+    const envelopeMeta = S.envelope;
+    let env, raw;
+    try {
+      if (S.mode === 'encrypted') {
+        env = await C.encryptWithKey(payload, key, envelopeMeta.kdf.iterations, envelopeMeta.salt);
+        raw = JSON.stringify(env);
+      } else {
+        env = C.plainEnvelope(payload);
+        raw = JSON.stringify(env);
+      }
+      localStorage.setItem(C.STORAGE_KEY, raw);
+      S.envelope = env;
+      if (!S.dirty) setStatus('Saved');
+    } catch (e) {
+      setStatus('Not saved');
+      if (e && e.name === 'QuotaExceededError') {
+        toast('Browser storage is full — export a backup and delete some notes.', 'err');
+      } else {
+        toast('Could not save: ' + ((e && e.message) || e), 'err');
+      }
+    }
+    if (S.dirty) {
+      saveTimer = setTimeout(function () { flushSave(); }, 0);
+    }
+  }
+
+  /* ================= boot / screens ================= */
+  function openWelcome(warnMsg) {
+    S.mode = null; S.key = null; S.payload = null; S.envelope = null; S.selectedId = null; S.query = '';
+    $('welcomeHome').hidden = false;
+    $('welcomeEnc').hidden = true;
+    $('weErr').hidden = true;
+    $('formWelcomeEnc').reset();
+    const w = $('welcomeWarn');
+    if (warnMsg) { w.textContent = warnMsg; w.hidden = false; } else { w.hidden = true; w.textContent = ''; }
+    $('noteTitle').value = ''; $('noteBody').value = '';
+    showScreen('welcome');
+  }
+  function openLock() {
+    S.selectedId = null;
+    $('formLock').reset();
+    $('lockError').hidden = true;
+    $('lockBtn').disabled = false;
+    $('lockBtn').textContent = 'Unlock';
+    $('noteTitle').value = ''; $('noteBody').value = '';
+    $('noteList').textContent = '';
+    $('noteTitle').closest('.workspace').classList.remove('editing');
+    showScreen('lock');
+    setTimeout(function () { $('lockPass').focus(); }, 30);
+  }
+  function openApp() {
+    $('screenApp').classList.remove('editing');
+    showScreen('app');
+    renderList();
+    const notes = C.sortNotes(S.payload.notes);
+    if (notes.length) selectNote(notes[0].id, false); else showEmptyEditor();
+  }
+  function boot() {
+    let raw = null;
+    try { raw = localStorage.getItem(C.STORAGE_KEY); } catch (e) { raw = null; }
+    if (raw === null || raw === '') { openWelcome(); return; }
+    let env = null;
+    try { env = JSON.parse(raw); } catch (e) { env = null; }
+    const v = env ? C.validateEnvelope(env) : { ok: false, error: 'unreadable' };
+    if (!v.ok) {
+      openWelcome('Saved notes could not be read (' + v.error + '). Importing a backup or choosing an option below will replace them.');
+      return;
+    }
+    S.envelope = env;
+    if (env.mode === 'plain') {
+      S.mode = 'plain';
+      S.key = null;
+      S.payload = C.normalizePayload(env.payload);
+      openApp();
+    } else {
+      S.mode = 'encrypted';
+      S.key = null;
+      S.payload = null;
+      openLock();
+    }
+  }
+
+  /* ================= rendering ================= */
+  function renderList() {
+    const box = $('noteList');
+    box.textContent = '';
+    if (!S.payload) return;
+    const all = S.payload.notes;
+    const notes = C.filterNotes(C.sortNotes(all), S.query);
+    if (!notes.length) {
+      const li = document.createElement('li');
+      li.className = 'note-empty';
+      li.textContent = all.length ? 'No notes match your search.' : 'No notes yet. Write your first one.';
+      box.appendChild(li);
+    }
+    const now = Date.now();
+    notes.forEach(function (n) {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'note-item' + (n.id === S.selectedId ? ' selected' : '');
+      b.dataset.id = n.id;
+      const t = document.createElement('span'); t.className = 'ni-title'; t.textContent = C.titleOf(n);
+      const p = document.createElement('span'); p.className = 'ni-preview'; p.textContent = C.previewOf(n);
+      const m = document.createElement('span'); m.className = 'ni-time'; m.textContent = C.relTime(n.updated, now);
+      b.appendChild(t); b.appendChild(p); b.appendChild(m);
+      li.appendChild(b);
+      box.appendChild(li);
+    });
+    $('noteCount').textContent = all.length + (all.length === 1 ? ' note' : ' notes');
+    const chip = $('modeChip');
+    const enc = S.mode === 'encrypted';
+    chip.textContent = enc ? 'Encrypted' : 'Unencrypted';
+    chip.className = 'chip ' + (enc ? 'chip-secure' : 'chip-open');
+    $('btnLock').hidden = !enc;
+  }
+  function getNote(id) {
+    if (!S.payload || !id) return null;
+    for (let i = 0; i < S.payload.notes.length; i++) {
+      if (S.payload.notes[i].id === id) return S.payload.notes[i];
+    }
+    return null;
+  }
+  function showEmptyEditor() {
+    S.selectedId = null;
+    $('editorWrap').hidden = true;
+    $('emptyState').hidden = false;
+    $('noteTitle').value = '';
+    $('noteBody').value = '';
+    $('saveStatus').textContent = '';
+  }
+  function selectNote(id, fromUser) {
+    const n = getNote(id);
+    if (!n) { showEmptyEditor(); renderList(); return; }
+    S.selectedId = id;
+    $('emptyState').hidden = true;
+    $('editorWrap').hidden = false;
+    $('noteTitle').value = n.title;
+    $('noteBody').value = n.body;
+    $('edMeta').textContent = 'Edited ' + C.relTime(n.updated, Date.now());
+    if (!S.dirty) setStatus('Saved');
+    if (fromUser) $('screenApp').classList.add('editing');
+    renderList();
+  }
+  function refreshListSoon() {
+    clearTimeout(listTimer);
+    listTimer = setTimeout(function () {
+      if (S.screen === 'app' && S.payload) renderList();
+    }, 200);
+  }
+
+  /* ================= editing ================= */
+  function onEdit() {
+    const n = getNote(S.selectedId);
+    if (!n) return;
+    n.title = $('noteTitle').value;
+    n.body = $('noteBody').value;
+    n.updated = Date.now();
+    $('edMeta').textContent = 'Edited just now';
+    markDirty();
+    refreshListSoon();
+  }
+  function createNote() {
+    if (!S.payload) return;
+    if (S.query) { S.query = ''; $('searchInput').value = ''; }
+    const n = C.newNote(Date.now());
+    S.payload.notes.push(n);
+    S.selectedId = n.id;
+    $('emptyState').hidden = true;
+    $('editorWrap').hidden = false;
+    $('noteTitle').value = '';
+    $('noteBody').value = '';
+    $('edMeta').textContent = 'Edited just now';
+    $('screenApp').classList.add('editing');
+    markDirty();
+    renderList();
+    $('noteTitle').focus();
+  }
+  async function deleteCurrentNote() {
+    const n = getNote(S.selectedId);
+    if (!n) return;
+    const ok = await askConfirm('Delete this note?', '“' + C.titleOf(n) + '” will be permanently removed. This cannot be undone.', 'Delete note', true);
+    if (!ok) return;
+    S.payload.notes = S.payload.notes.filter(function (x) { return x.id !== n.id; });
+    const next = C.sortNotes(S.payload.notes)[0];
+    S.selectedId = null;
+    $('screenApp').classList.remove('editing');
+    if (next) selectNote(next.id, false); else { showEmptyEditor(); }
+    markDirty();
+    await saveNow();
+    renderList();
+  }
+
+  /* ================= lock / unlock ================= */
+  async function lockNow() {
+    if (S.mode !== 'encrypted' || S.screen !== 'app') return;
+    try { await saveNow(); } catch (e) {}
+    S.key = null;
+    S.payload = null;
+    S.envelope = null;
+    S.selectedId = null;
+    S.query = '';
+    S.dirty = false;
+    $('searchInput').value = '';
+    clearTimeout(listTimer);
+    openLock();
+    toast('Locked.');
+  }
+  async function unlock(pass) {
+    const errEl = $('lockError');
+    errEl.hidden = true;
+    let raw, env;
+    try {
+      raw = localStorage.getItem(C.STORAGE_KEY);
+      env = JSON.parse(raw);
+    } catch (e) { env = null; }
+    const v = env ? C.validateEnvelope(env) : { ok: false, error: 'unreadable' };
+    if (!v.ok) { errEl.textContent = 'Saved notes could not be read (' + v.error + ').'; errEl.hidden = false; return; }
+    if (env.mode !== 'encrypted') { boot(); return; }
+    const btn = $('lockBtn');
+    btn.disabled = true; btn.textContent = 'Unlocking…';
+    try {
+      const res = await C.decryptEnvelope(env, pass);
+      S.envelope = env;
+      S.key = res.key;
+      S.mode = 'encrypted';
+      S.payload = C.normalizePayload(res.payload);
+      S.selectedId = null;
+      S.dirty = false;
+      $('formLock').reset();
+      btn.disabled = false; btn.textContent = 'Unlock';
+      lastActivity = Date.now();
+      openApp();
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'Unlock';
+      errEl.textContent = e && e.code === 'WRONG_PASSPHRASE' ? 'Wrong passphrase. Try again.' : ((e && e.message) || 'Could not unlock.');
+      errEl.hidden = false;
+      $('lockPass').select();
+    }
+  }
+
+  /* ================= auto-lock ================= */
+  let lastActivity = Date.now();
+  function maybeIdleLock() {
+    if (S.screen !== 'app' || S.mode !== 'encrypted' || !S.key || !S.payload) return false;
+    const id = S.payload.settings.autoLock;
+    const ms = C.AUTO_LOCK_MS[id];
+    if (!ms) return false;
+    if (Date.now() - lastActivity > ms) { lockNow(); return true; }
+    return false;
+  }
+  ['keydown', 'pointerdown', 'input', 'touchstart'].forEach(function (ev) {
+    document.addEventListener(ev, function () { lastActivity = Date.now(); }, true);
+  });
+  setInterval(maybeIdleLock, 5000);
+
+  /* ================= confirm dialog ================= */
+  let confirmResolve = null;
+  function askConfirm(title, msg, okLabel, danger) {
+    if (confirmResolve) { confirmResolve(false); confirmResolve = null; }
+    const dlg = $('dlgConfirm');
+    $('confTitle').textContent = title;
+    $('confMsg').textContent = msg;
+    const ok = $('btnConfOk');
+    ok.textContent = okLabel || 'Confirm';
+    ok.className = 'btn ' + (danger ? 'danger' : 'primary');
+    if (dlg.open) dlg.close();
+    dlg.showModal();
+    return new Promise(function (res) { confirmResolve = res; });
+  }
+  $('btnConfOk').addEventListener('click', function () {
+    $('dlgConfirm').close();
+    if (confirmResolve) { confirmResolve(true); confirmResolve = null; }
+  });
+  $('btnConfCancel').addEventListener('click', function () {
+    $('dlgConfirm').close();
+    if (confirmResolve) { confirmResolve(false); confirmResolve = null; }
+  });
+  $('dlgConfirm').addEventListener('cancel', function () {
+    if (confirmResolve) { confirmResolve(false); confirmResolve = null; }
+  });
+
+  /* ================= welcome ================= */
+  $('choicePlain').addEventListener('click', async function () {
+    S.mode = 'plain';
+    S.key = null;
+    S.payload = C.emptyPayload();
+    S.envelope = null;
+    S.dirty = false;
+    const env = C.plainEnvelope(C.snapshotPayload(S.payload));
+    try {
+      localStorage.setItem(C.STORAGE_KEY, JSON.stringify(env));
+    } catch (e) {
+      toast('Could not save to this browser: ' + ((e && e.message) || e), 'err');
+      openWelcome();
+      return;
+    }
+    S.envelope = env;
+    openApp();
+    $('noteTitle').focus();
+  });
+  $('choiceEnc').addEventListener('click', function () {
+    $('welcomeHome').hidden = true;
+    $('welcomeEnc').hidden = false;
+    $('weErr').hidden = true;
+    $('wePass').focus();
+  });
+  $('btnWelcomeBack').addEventListener('click', function () {
+    $('welcomeEnc').hidden = true;
+    $('welcomeHome').hidden = false;
+    $('formWelcomeEnc').reset();
+  });
+  $('formWelcomeEnc').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    const errEl = $('weErr');
+    const pass = $('wePass').value;
+    const pass2 = $('wePass2').value;
+    const cost = $('weStrength').value;
+    const problem = checkNewPass(pass, pass2);
+    if (problem) { errEl.textContent = problem; errEl.hidden = false; return; }
+    errEl.hidden = true;
+    const btn = $('weSubmit');
+    btn.disabled = true; btn.textContent = 'Encrypting…';
+    try {
+      const payload = C.emptyPayload();
+      payload.settings.kdfCost = cost;
+      const res = await C.encryptPayload(payload, pass, cost);
+      localStorage.setItem(C.STORAGE_KEY, JSON.stringify(res.envelope));
+      S.envelope = res.envelope; S.key = res.key; S.mode = 'encrypted';
+      S.payload = C.normalizePayload(payload);
+      S.selectedId = null; S.dirty = false;
+      $('formWelcomeEnc').reset();
+      lastActivity = Date.now();
+      btn.disabled = false; btn.textContent = 'Create encrypted vault';
+      openApp();
+      toast('Encrypted vault created. Remember: no passphrase, no recovery.');
+      $('noteTitle').focus();
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'Create encrypted vault';
+      errEl.textContent = 'Could not create the vault: ' + ((e && e.message) || e);
+      errEl.hidden = false;
+    }
+  });
+  $('btnImportFromWelcome').addEventListener('click', function () { $('importFile').click(); });
+
+  /* ================= passphrase rules ================= */
+  function checkNewPass(pass, pass2) {
+    if (!pass || pass.length < 8) return 'Use at least 8 characters for the passphrase.';
+    if (pass !== pass2) return 'The two passphrases do not match.';
+    return '';
+  }
+
+  /* ================= lock screen ================= */
+  $('formLock').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    const pass = $('lockPass').value;
+    if (!pass) {
+      $('lockError').textContent = 'Enter your passphrase.';
+      $('lockError').hidden = false;
+      $('lockPass').focus();
+      return;
+    }
+    unlock(pass);
+  });
+
+  /* ================= app events ================= */
+  $('noteList').addEventListener('click', function (ev) {
+    const btn = ev.target.closest('.note-item');
+    if (!btn) return;
+    selectNote(btn.dataset.id, true);
+  });
+  $('btnNewNote').addEventListener('click', createNote);
+  $('noteTitle').addEventListener('input', onEdit);
+  $('noteBody').addEventListener('input', onEdit);
+  $('btnDelete').addEventListener('click', deleteCurrentNote);
+  $('btnBack').addEventListener('click', function () {
+    $('screenApp').classList.remove('editing');
+  });
+  $('btnLock').addEventListener('click', lockNow);
+  $('searchInput').addEventListener('input', function () {
+    S.query = $('searchInput').value;
+    renderList();
+  });
+
+  /* ================= settings ================= */
+  function openSettings() {
+    const enc = S.mode === 'encrypted';
+    $('setModeText').textContent = enc
+      ? 'Encrypted on this device with AES-256-GCM (' + S.envelope.kdf.iterations.toLocaleString() + ' PBKDF2 rounds).'
+      : 'Not encrypted. Notes are readable by anyone using this browser profile.';
+    $('rowSecPlain').hidden = enc;
+    $('rowSecEncrypted').hidden = !enc;
+    $('rowAutoLock').hidden = !enc;
+    $('rowSecOff').hidden = !enc;
+    $('autoLockSelect').value = S.payload.settings.autoLock;
+    $('dlgSettings').showModal();
+  }
+  $('btnSettings').addEventListener('click', openSettings);
+  $('btnCloseSettings').addEventListener('click', function () { $('dlgSettings').close(); });
+  $('autoLockSelect').addEventListener('change', function () {
+    if (!S.payload) return;
+    S.payload.settings.autoLock = $('autoLockSelect').value;
+    lastActivity = Date.now();
+    markDirty();
+  });
+
+  $('btnEnableEnc').addEventListener('click', function () {
+    $('dlgSettings').close();
+    $('formEnable').reset();
+    $('enStrength').value = S.payload.settings.kdfCost || 'standard';
+    $('enErr').hidden = true;
+    $('dlgEnable').showModal();
+    $('enPass').focus();
+  });
+  $('btnCancelEnable').addEventListener('click', function () { $('dlgEnable').close(); });
+  $('dlgEnable').addEventListener('close', function () { $('formEnable').reset(); $('enErr').hidden = true; });
+
+  $('btnChangePass').addEventListener('click', function () {
+    $('dlgSettings').close();
+    $('formChange').reset();
+    $('chStrength').value = S.payload.settings.kdfCost || 'standard';
+    $('chErr').hidden = true;
+    $('dlgChange').showModal();
+    $('chCur').focus();
+  });
+  $('btnCancelChange').addEventListener('click', function () { $('dlgChange').close(); });
+  $('dlgChange').addEventListener('close', function () { $('formChange').reset(); $('chErr').hidden = true; });
+
+  $('btnDisableEnc').addEventListener('click', function () {
+    $('dlgSettings').close();
+    $('formDisable').reset();
+    $('disErr').hidden = true;
+    $('dlgDisable').showModal();
+    $('disPass').focus();
+  });
+  $('btnCancelDisable').addEventListener('click', function () { $('dlgDisable').close(); });
+  $('dlgDisable').addEventListener('close', function () { $('formDisable').reset(); $('disErr').hidden = true; });
+
+  /* ---- enable encryption (plain -> encrypted migration) ---- */
+  $('formEnable').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    const errEl = $('enErr');
+    const pass = $('enPass').value, pass2 = $('enPass2').value, cost = $('enStrength').value;
+    const problem = checkNewPass(pass, pass2);
+    if (problem) { errEl.textContent = problem; errEl.hidden = false; return; }
+    errEl.hidden = true;
+    const btn = $('enSubmit');
+    btn.disabled = true; btn.textContent = 'Encrypting…';
+    try {
+      await saveNow();
+      const payload = C.snapshotPayload(S.payload);
+      payload.settings.kdfCost = cost;
+      const res = await C.encryptPayload(payload, pass, cost);
+      /* verify the new vault round-trips before replacing the plaintext one */
+      const check = await C.decryptEnvelope(res.envelope, pass);
+      if (JSON.stringify(check.payload) !== JSON.stringify(payload)) throw new Error('verification failed');
+      const before = localStorage.getItem(C.STORAGE_KEY);
+      localStorage.setItem(C.STORAGE_KEY, JSON.stringify(res.envelope));
+      if (localStorage.getItem(C.STORAGE_KEY) !== JSON.stringify(res.envelope)) {
+        if (before !== null) localStorage.setItem(C.STORAGE_KEY, before);
+        throw new Error('storage write failed');
+      }
+      S.envelope = res.envelope;
+      S.key = res.key;
+      S.mode = 'encrypted';
+      S.payload = C.normalizePayload(payload);
+      S.dirty = false;
+      lastActivity = Date.now();
+      $('dlgEnable').close();
+      setStatus('Saved');
+      renderList();
+      toast('Encryption is on. If you forget the passphrase, your notes cannot be recovered.', 'warn');
+    } catch (e) {
+      errEl.textContent = 'Could not turn on encryption: ' + ((e && e.message) || e);
+      errEl.hidden = false;
+    } finally {
+      btn.disabled = false; btn.textContent = 'Encrypt my notes';
+    }
+  });
+
+  /* ---- disable encryption (encrypted -> plain migration) ---- */
+  $('formDisable').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    const errEl = $('disErr');
+    const pass = $('disPass').value;
+    if (!pass) { errEl.textContent = 'Enter your passphrase to confirm.'; errEl.hidden = false; return; }
+    errEl.hidden = true;
+    const btn = $('disSubmit');
+    btn.disabled = true; btn.textContent = 'Decrypting…';
+    try {
+      await saveNow();
+      let env;
+      try { env = JSON.parse(localStorage.getItem(C.STORAGE_KEY)); } catch (e) { env = null; }
+      if (!env || C.validateEnvelope(env).ok === false) throw new Error('Saved vault is unreadable');
+      await C.decryptEnvelope(env, pass); // proves the passphrase against real ciphertext
+      const payload = C.snapshotPayload(S.payload);
+      const plain = C.plainEnvelope(payload);
+      localStorage.setItem(C.STORAGE_KEY, JSON.stringify(plain));
+      S.envelope = plain;
+      S.key = null;
+      S.mode = 'plain';
+      S.payload = C.normalizePayload(payload);
+      S.dirty = false;
+      $('dlgDisable').close();
+      setStatus('Saved');
+      renderList();
+      toast('Encryption is off. Notes are now stored unencrypted in this browser.', 'warn');
+    } catch (e) {
+      errEl.textContent = e && e.code === 'WRONG_PASSPHRASE' ? 'Wrong passphrase. Encryption was not turned off.' : ('Could not turn off encryption: ' + ((e && e.message) || e));
+      errEl.hidden = false;
+    } finally {
+      btn.disabled = false; btn.textContent = 'Turn off encryption';
+    }
+  });
+
+  /* ---- change passphrase ---- */
+  $('formChange').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    const errEl = $('chErr');
+    const cur = $('chCur').value, next = $('chNew').value, next2 = $('chNew2').value, cost = $('chStrength').value;
+    if (!cur) { errEl.textContent = 'Enter your current passphrase.'; errEl.hidden = false; return; }
+    const problem = checkNewPass(next, next2);
+    if (problem) { errEl.textContent = problem; errEl.hidden = false; return; }
+    errEl.hidden = true;
+    const btn = $('chSubmit');
+    btn.disabled = true; btn.textContent = 'Re-encrypting…';
+    try {
+      await saveNow();
+      let env;
+      try { env = JSON.parse(localStorage.getItem(C.STORAGE_KEY)); } catch (e) { env = null; }
+      if (!env) throw new Error('Saved vault is unreadable');
+      const curRes = await C.decryptEnvelope(env, cur);
+      const payload = C.normalizePayload(curRes.payload);
+      payload.settings.kdfCost = cost;
+      const res = await C.encryptPayload(payload, next, cost);
+      const check = await C.decryptEnvelope(res.envelope, next);
+      if (JSON.stringify(check.payload) !== JSON.stringify(payload)) throw new Error('verification failed');
+      localStorage.setItem(C.STORAGE_KEY, JSON.stringify(res.envelope));
+      S.envelope = res.envelope;
+      S.key = res.key;
+      S.payload = payload;
+      S.dirty = false;
+      lastActivity = Date.now();
+      $('dlgChange').close();
+      setStatus('Saved');
+      renderList();
+      toast('Passphrase updated. Use the new one next time you open Quiet Notes.');
+    } catch (e) {
+      errEl.textContent = e && e.code === 'WRONG_PASSPHRASE' ? 'Current passphrase is wrong. Nothing was changed.' : ('Could not change passphrase: ' + ((e && e.message) || e));
+      errEl.hidden = false;
+    } finally {
+      btn.disabled = false; btn.textContent = 'Update passphrase';
+    }
+  });
+
+  /* ================= export / import ================= */
+  function downloadText(filename, text, mime) {
+    const blob = new Blob([text], { type: mime || 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+  async function exportBackup() {
+    await saveNow();
+    const raw = localStorage.getItem(C.STORAGE_KEY);
+    let env;
+    try { env = JSON.parse(raw); } catch (e) { env = null; }
+    if (!env) { toast('There is nothing to export yet.', 'err'); return null; }
+    const filename = 'quiet-notes-backup-' + dateStamp() + '.json';
+    downloadText(filename, raw, 'application/json');
+    if (env.mode === 'encrypted') toast('Downloaded an encrypted backup.');
+    else toast('Downloaded a backup — it is NOT encrypted.', 'warn');
+    return { filename: filename, text: raw };
+  }
+  $('btnExport').addEventListener('click', function () { exportBackup(); });
+  $('btnImport').addEventListener('click', function () {
+    $('dlgSettings').close();
+    $('importFile').click();
+  });
+
+  let pendingImport = null;
+
+  async function applyImport(env, payload, key) {
+    localStorage.setItem(C.STORAGE_KEY, JSON.stringify(env));
+    S.envelope = env;
+    S.mode = env.mode;
+    S.key = key || null;
+    S.payload = C.normalizePayload(payload);
+    S.selectedId = null;
+    S.query = '';
+    S.dirty = false;
+    $('searchInput').value = '';
+    if (S.mode === 'encrypted') lastActivity = Date.now();
+    $('dlgImport').close();
+    openApp();
+    toast('Backup imported.');
+  }
+  async function confirmAndApplyImport(env, payload, key) {
+    const hasNotes = S.screen === 'app' && S.payload && S.payload.notes.length > 0;
+    if (hasNotes) {
+      const ok = await askConfirm('Replace current notes?', 'Importing replaces the ' + S.payload.notes.length + ' note' + (S.payload.notes.length === 1 ? '' : 's') + ' currently in this browser with the backup.', 'Replace notes', true);
+      if (!ok) return;
+    }
+    await applyImport(env, payload, key);
+  }
+  $('importFile').addEventListener('change', async function () {
+    const input = $('importFile');
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    let text;
+    try { text = await file.text(); } catch (e) { toast('Could not read that file.', 'err'); return; }
+    let env = null;
+    try { env = JSON.parse(text); } catch (e) { env = null; }
+    const v = env ? C.validateEnvelope(env) : { ok: false, error: 'not JSON' };
+    if (!v.ok) { toast('That file is not a valid Quiet Notes backup (' + v.error + ').', 'err'); return; }
+    if (env.mode === 'encrypted') {
+      pendingImport = env;
+      $('formImport').reset();
+      $('impErr').hidden = true;
+      $('dlgImport').showModal();
+      $('impPass').focus();
+    } else {
+      await confirmAndApplyImport(env, env.payload, null);
+    }
+  });
+  $('btnCancelImport').addEventListener('click', function () { pendingImport = null; $('dlgImport').close(); });
+  $('dlgImport').addEventListener('close', function () { $('formImport').reset(); $('impErr').hidden = true; });
+  $('dlgImport').addEventListener('cancel', function () { pendingImport = null; });
+  $('formImport').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    const errEl = $('impErr');
+    if (!pendingImport) { $('dlgImport').close(); return; }
+    const pass = $('impPass').value;
+    if (!pass) { errEl.textContent = 'Enter the backup\'s passphrase.'; errEl.hidden = false; return; }
+    errEl.hidden = true;
+    const btn = $('impSubmit');
+    btn.disabled = true; btn.textContent = 'Decrypting…';
+    try {
+      const res = await C.decryptEnvelope(pendingImport, pass);
+      const env = pendingImport;
+      pendingImport = null;
+      btn.disabled = false; btn.textContent = 'Decrypt backup';
+      await confirmAndApplyImport(env, res.payload, res.key);
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'Decrypt backup';
+      errEl.textContent = e && e.code === 'WRONG_PASSPHRASE' ? 'Wrong passphrase for this backup.' : ('Could not read the backup: ' + ((e && e.message) || e));
+      errEl.hidden = false;
+    }
+  });
+
+  /* ---- delete all ---- */
+  $('btnEraseAll').addEventListener('click', async function () {
+    $('dlgSettings').close();
+    const ok = await askConfirm('Delete all notes?', 'Every note in this browser will be permanently removed. This cannot be undone.', 'Delete all notes', true);
+    if (!ok) return;
+    S.payload.notes = [];
+    S.selectedId = null;
+    showEmptyEditor();
+    $('screenApp').classList.remove('editing');
+    markDirty();
+    await saveNow();
+    renderList();
+    toast('All notes deleted.');
+  });
+
+  /* ================= test hook ================= */
+  window.__notes = {
+    core: C,
+    state: function () {
+      return {
+        screen: S.screen, mode: S.mode, locked: S.mode === 'encrypted' && !S.key,
+        noteCount: S.payload ? S.payload.notes.length : 0, selectedId: S.selectedId,
+        settings: S.payload ? S.payload.settings : null, dirty: S.dirty,
+        iterations: S.envelope && S.envelope.kdf ? S.envelope.kdf.iterations : null
+      };
+    },
+    dom: function () {
+      return {
+        screen: S.screen,
+        chip: $('modeChip').textContent,
+        noteTitles: Array.from(document.querySelectorAll('#noteList .ni-title')).map(function (e) { return e.textContent; }),
+        title: $('noteTitle').value,
+        body: $('noteBody').value,
+        status: $('saveStatus').textContent,
+        listEmpty: $('noteList').textContent,
+        editorVisible: !$('editorWrap').hidden,
+        emptyVisible: !$('emptyState').hidden,
+        lockError: $('lockError').hidden ? '' : $('lockError').textContent
+      };
+    },
+    storageRaw: function () { return localStorage.getItem(C.STORAGE_KEY); },
+    setLastActivity: function (ts) { lastActivity = ts; },
+    checkIdle: function () { return maybeIdleLock(); },
+    lockNow: lockNow,
+    saveNow: saveNow,
+    exportBackup: exportBackup,
+    unlocked: function () { return !!S.key; }
+  };
+
+  /* ================= go ================= */
+  boot();
+})();
+</script>
+</body>
+</html>

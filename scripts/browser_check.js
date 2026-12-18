@@ -1,0 +1,501 @@
+#!/usr/bin/env node
+/* Tier-2 browser gate for Quiet Notes (single-file HTML, file:// origin).
+   Drives real Chrome over CDP: first-run welcome, plain mode, note CRUD, search,
+   enable encryption migration, lock / wrong passphrase, independent Node-side
+   decrypt of what the page stored, change passphrase, idle auto-lock, export
+   (real download file), import (plain + independently-built encrypted fixture),
+   disable encryption, erase, and mobile 390px layout.
+
+   Run: node scripts/browser_check.js [--url=file:///.../index.html] */
+'use strict';
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const nodeCrypto = require('crypto').webcrypto;
+const { withPage } = require('./cdp');
+
+const RAW_URL = (process.argv.find(a => a.startsWith('--url=')) || '').replace(/^--url=/, '');
+const ROOT = path.join(__dirname, '..');
+const URL_ = RAW_URL || ('file:///' + path.resolve(ROOT, 'index.html').replace(/\\/g, '/'));
+const GATING_LIVE = !!RAW_URL;
+console.log('GATING ' + (GATING_LIVE ? 'LIVE' : 'LOCAL') + ': ' + URL_);
+const LIVE = GATING_LIVE && /^https?:/.test(URL_);
+
+const SCRATCH = fs.mkdtempSync(path.join(os.tmpdir(), 'quiet-notes-gate-'));
+const DL_DIR = path.join(SCRATCH, 'downloads');
+fs.mkdirSync(DL_DIR);
+
+const FORMAT = 'quietnotes.vault/1';
+const STORAGE_KEY = 'quiet-notes/vault/v1';
+const enc = new TextEncoder(), dec = new TextDecoder();
+
+/* ---------- independent crypto (NOT the app's code) ---------- */
+async function nodeDerive(pass, saltBytes, iterations) {
+  const base = await nodeCrypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return nodeCrypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt: saltBytes, iterations, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function nodeDecrypt(env, pass) {
+  const salt = Buffer.from(env.salt, 'base64');
+  const iv = Buffer.from(env.iv, 'base64');
+  const ct = Buffer.from(env.ct, 'base64');
+  const key = await nodeDerive(pass, salt, env.kdf.iterations);
+  const pt = await nodeCrypto.subtle.decrypt(
+    { name: 'AES-GCM', iv, additionalData: enc.encode(FORMAT + '|encrypted') }, key, ct);
+  return JSON.parse(dec.decode(pt));
+}
+async function nodeEncrypt(payload, pass, iterations) {
+  const salt = nodeCrypto.getRandomValues(new Uint8Array(16));
+  const iv = nodeCrypto.getRandomValues(new Uint8Array(12));
+  const key = await nodeDerive(pass, salt, iterations);
+  const ct = await nodeCrypto.subtle.encrypt(
+    { name: 'AES-GCM', iv, additionalData: enc.encode(FORMAT + '|encrypted') }, key,
+    enc.encode(JSON.stringify(payload)));
+  return {
+    format: FORMAT, mode: 'encrypted',
+    kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations },
+    salt: Buffer.from(salt).toString('base64'),
+    iv: Buffer.from(iv).toString('base64'),
+    ct: Buffer.from(new Uint8Array(ct)).toString('base64')
+  };
+}
+
+/* ---------- assertion counters ---------- */
+let pass = 0, fail = 0;
+const failures = [];
+function ok(label, cond, detail) {
+  if (cond) { pass++; console.log('  ok   ' + label + (detail !== undefined && detail !== '' ? '  [' + detail + ']' : '')); }
+  else { fail++; failures.push(label); console.log('  FAIL ' + label + (detail !== undefined ? '  [' + detail + ']' : '')); }
+}
+function eq(label, actual, expected) {
+  const a = JSON.stringify(actual), e = JSON.stringify(expected);
+  ok(label, a === e, a === e ? (typeof actual === 'string' && actual.length > 60 ? actual.length + ' chars' : a) : 'got ' + a + ' want ' + e);
+}
+
+const PASS1 = 'correct-horse-9';
+const PASS2 = 'new-pass-12345';
+const FIX_PASS = 'backup-fixture-pass';
+
+(async () => {
+  const plainFixture = path.join(SCRATCH, 'fixture-plain.json');
+  const encFixture = path.join(SCRATCH, 'fixture-encrypted.json');
+  const plainPayload = {
+    app: 'quiet-notes', version: 1, settings: { kdfCost: 'standard', autoLock: '15' },
+    notes: [{ id: 'imp1', title: 'Imported note', body: 'from a plain file', created: 1, updated: 2 }]
+  };
+  fs.writeFileSync(plainFixture, JSON.stringify({ format: FORMAT, mode: 'plain', payload: plainPayload }));
+  const encPayload = {
+    app: 'quiet-notes', version: 1, settings: { kdfCost: 'fast', autoLock: '15' },
+    notes: [
+      { id: 'sec1', title: 'Imported secret one', body: 'first imported body', created: 10, updated: 30 },
+      { id: 'sec2', title: 'Imported secret two', body: 'second imported body', created: 20, updated: 20 }
+    ]
+  };
+  const encEnv = await nodeEncrypt(encPayload, FIX_PASS, 210000);
+  fs.writeFileSync(encFixture, JSON.stringify(encEnv));
+
+  await withPage({ url: URL_, width: 1280, height: 860, dpr: 1, mobile: false, waitMs: 900 }, async (api) => {
+    const ev = (body) => api.evaluate('(() => {' + body + '})()');
+    const click = (sel) => ev('const el=document.querySelector(' + JSON.stringify(sel) + '); if(!el) return "missing"; el.click(); return "ok";');
+    const type = (sel, val) => ev(
+      'const el=document.querySelector(' + JSON.stringify(sel) + '); if(!el) return "missing";' +
+      'const P = el.tagName==="TEXTAREA" ? HTMLTextAreaElement.prototype : el.tagName==="SELECT" ? HTMLSelectElement.prototype : HTMLInputElement.prototype;' +
+      'Object.getOwnPropertyDescriptor(P,"value").set.call(el, ' + JSON.stringify(val) + ');' +
+      'el.dispatchEvent(new Event(el.tagName==="SELECT" ? "change" : "input", {bubbles:true}));' +
+      'return el.value;'
+    );
+    const state = () => ev('return window.__notes.state();');
+    const dom = () => ev('return window.__notes.dom();');
+    const raw = () => ev('return window.__notes.storageRaw();');
+    const screenNow = () => ev('return window.__notes.state().screen;');
+    const waitScreen = (name, timeout) => api.poll('window.__notes && window.__notes.state().screen === ' + JSON.stringify(name), timeout || 6000);
+    const waitSaved = () => api.poll('window.__notes.state().dirty === false && document.getElementById("saveStatus").textContent === "Saved"', 6000);
+    const openSettings = async () => { await click('#btnSettings'); await api.poll('document.getElementById("dlgSettings").open === true', 2000); };
+    const closeSettings = async () => { await click('#btnCloseSettings'); };
+    const rect = (sel) => ev('const el=document.querySelector(' + JSON.stringify(sel) + '); if(!el) return null; const r=el.getBoundingClientRect(); return {w:r.width,h:r.height};');
+
+    /* ================= A. boot / welcome ================= */
+    console.log('\n[A] boot + welcome');
+    ok('single launch attempt (no hidden driver retry)', api.attempt === 1, 'attempt=' + api.attempt);
+    eq('document.title', await ev('return document.title;'), 'Quiet Notes');
+    ok('test hook present', await ev('return typeof window.__notes === "object" && typeof window.__notes.state === "function";'));
+    eq('screen is welcome', await screenNow(), 'welcome');
+    ok('welcome visible, lock + app hidden', await ev('const w=document.getElementById("screenWelcome"),l=document.getElementById("screenLock"),a=document.getElementById("screenApp"); return !w.hidden && l.hidden && a.hidden;'));
+    ok('two first-run choices rendered', await ev('const p=document.getElementById("choicePlain").getBoundingClientRect(), e=document.getElementById("choiceEnc").getBoundingClientRect(); return p.height>40 && e.height>40;'));
+    ok('recommended badge on encrypted choice', await ev('return document.querySelector("#choiceEnc .badge").textContent === "Recommended";'));
+    ok('encrypted form hidden on welcome', await ev('return document.getElementById("welcomeEnc").hidden === true && document.getElementById("formWelcomeEnc").getBoundingClientRect().height === 0;'));
+
+    /* ================= B. plain mode ================= */
+    console.log('\n[B] plain mode');
+    eq('click "Just notes"', await click('#choicePlain'), 'ok');
+    ok('switched to app', await waitScreen('app'));
+    let st = await state();
+    ok('mode plain, not locked', st.mode === 'plain' && st.locked === false, JSON.stringify({ mode: st.mode, locked: st.locked }));
+    let d = await dom();
+    eq('mode chip', d.chip, 'Unencrypted');
+    ok('lock button hidden in plain mode', await ev('const b=document.getElementById("btnLock"); return b.hidden && b.getBoundingClientRect().height === 0;'));
+    ok('empty state shown, editor hidden', d.editorVisible === false && d.emptyVisible === true);
+    ok('empty list text', /No notes yet/.test(d.listEmpty), d.listEmpty);
+    let env = JSON.parse(await raw());
+    ok('plain vault written at boot', env.format === FORMAT && env.mode === 'plain' && Array.isArray(env.payload.notes) && env.payload.notes.length === 0);
+
+    await click('#btnNewNote');
+    await api.poll('window.__notes.state().noteCount === 1', 2000);
+    d = await dom();
+    ok('new note created + editor open', d.editorVisible === true && d.emptyVisible === false && /Untitled note/.test(d.noteTitles.join('|')), d.noteTitles.join('|'));
+
+    await type('#noteTitle', 'Grocery list');
+    await type('#noteBody', 'milk and eggs\nbread');
+    ok('saved after edit', !!(await waitSaved()));
+    env = JSON.parse(await raw());
+    eq('plain vault stores the note', [env.mode, env.payload.notes.length, env.payload.notes[0].title, env.payload.notes[0].body], ['plain', 1, 'Grocery list', 'milk and eggs\nbread']);
+    ok('plain file contains plaintext (by design)', (await raw()).indexOf('Grocery list') > 0);
+    d = await dom();
+    ok('list reflects title + preview', d.noteTitles[0] === 'Grocery list', JSON.stringify(d.noteTitles));
+    ok('preview shows body', await ev('return document.querySelector("#noteList .ni-preview").textContent === "milk and eggs bread";'));
+
+    /* search */
+    await type('#searchInput', 'zzz');
+    ok('search with no match explains itself', await api.poll('document.getElementById("noteList").textContent.indexOf("No notes match") >= 0', 2000) > 0);
+    await type('#searchInput', 'GROC');
+    ok('search matches title case-insensitively', await api.poll('document.querySelectorAll("#noteList .note-item").length === 1', 2000) > 0);
+    await type('#searchInput', 'bread');
+    ok('search matches body', await api.poll('document.querySelectorAll("#noteList .note-item").length === 1', 2000) > 0);
+    await type('#searchInput', '');
+    ok('clearing search restores list', await api.poll('document.querySelectorAll("#noteList .note-item").length === 1', 2000) > 0);
+
+    /* reload: plain mode opens straight into the app (no passphrase exists) */
+    await api.reload(1100);
+    ok('plain vault reloads straight into app', await waitScreen('app'));
+    d = await dom();
+    ok('note restored after reload', d.title === 'Grocery list' && d.body === 'milk and eggs\nbread', JSON.stringify({ t: d.title }));
+    ok('no lock button in plain mode after reload', await ev('return document.getElementById("btnLock").hidden === true;'));
+
+    /* second note + selection + delete-with-confirm */
+    await click('#btnNewNote');
+    await api.poll('window.__notes.state().noteCount === 2', 2000);
+    await type('#noteTitle', 'Second note');
+    await type('#noteBody', 'to be deleted');
+    await waitSaved();
+    ok('two notes in list', (await dom()).noteTitles.length === 2, JSON.stringify((await dom()).noteTitles));
+    /* select first note via real click on the list item */
+    await ev('const items=[...document.querySelectorAll("#noteList .note-item")]; const t=items.find(b=>b.querySelector(".ni-title").textContent==="Grocery list"); t.click(); return true;');
+    d = await dom();
+    ok('clicking a note opens it', d.title === 'Grocery list', d.title);
+    await ev('const items=[...document.querySelectorAll("#noteList .note-item")]; const t=items.find(b=>b.querySelector(".ni-title").textContent==="Second note"); t.click(); return true;');
+    await click('#btnDelete');
+    ok('delete asks for confirmation', await api.poll('document.getElementById("dlgConfirm").open === true', 2000));
+    eq('confirm copy names the note', await ev('return document.getElementById("confMsg").textContent.includes("Second note");'), true);
+    await click('#btnConfCancel');
+    ok('cancel keeps the note', (await state()).noteCount === 2);
+    await click('#btnDelete');
+    await api.poll('document.getElementById("dlgConfirm").open === true', 2000);
+    await click('#btnConfOk');
+    ok('confirm deletes the note', await api.poll('window.__notes.state().noteCount === 1', 3000) > 0);
+    ok('remaining note is shown', (await dom()).title === 'Grocery list');
+    env = JSON.parse(await raw());
+    ok('deletion persisted', env.payload.notes.length === 1 && env.payload.notes[0].title === 'Grocery list');
+
+    /* desktop layout sanity */
+    ok('no horizontal overflow at 1280', await ev('return document.documentElement.scrollWidth <= window.innerWidth;'), 'innerWidth=' + await ev('return window.innerWidth;'));
+    const sw = await rect('.sidebar');
+    ok('sidebar ~300px on desktop', sw && Math.abs(sw.w - 300) < 2, sw && sw.w);
+
+    /* ================= C. enable encryption ================= */
+    console.log('\n[C] enable encryption');
+    await openSettings();
+    d = await dom();
+    ok('settings dialog open', await ev('return document.getElementById("dlgSettings").open === true;'));
+    eq('plain privacy text', await ev('return document.getElementById("setModeText").textContent.includes("Not encrypted");'), true);
+    ok('encrypted-only rows hidden in plain mode', await ev('return document.getElementById("rowSecEncrypted").getBoundingClientRect().height === 0 && document.getElementById("rowSecOff").getBoundingClientRect().height === 0 && document.getElementById("rowAutoLock").getBoundingClientRect().height === 0;'));
+    ok('"Turn on" row visible in plain mode', await ev('return document.getElementById("rowSecPlain").getBoundingClientRect().height > 30;'));
+    await click('#btnEnableEnc');
+    ok('enable dialog opens', await api.poll('document.getElementById("dlgEnable").open === true', 2000));
+
+    /* validation: too short */
+    await type('#enPass', 'short');
+    await type('#enPass2', 'short');
+    await click('#enSubmit');
+    ok('short passphrase rejected', await api.poll('!document.getElementById("enErr").hidden && document.getElementById("enErr").textContent.includes("at least 8")', 3000) > 0, await ev('return document.getElementById("enErr").textContent;'));
+    ok('still plain in storage after rejected passphrase', JSON.parse(await raw()).mode === 'plain' && (await state()).mode === 'plain');
+    /* validation: mismatch */
+    await type('#enPass', 'long-enough-1');
+    await type('#enPass2', 'long-enough-2');
+    await click('#enSubmit');
+    ok('mismatched passphrases rejected', await api.poll('document.getElementById("enErr").textContent.includes("do not match")', 3000) > 0, await ev('return document.getElementById("enErr").textContent;'));
+    ok('storage still plain', JSON.parse(await raw()).mode === 'plain');
+
+    /* real enable */
+    await type('#enPass', PASS1);
+    await type('#enPass2', PASS1);
+    await type('#enStrength', 'fast');
+    await click('#enSubmit');
+    ok('migration completes', await api.poll('window.__notes.state().mode === "encrypted" && window.__notes.unlocked() === true', 8000) > 0);
+    ok('enable dialog closed', await ev('return document.getElementById("dlgEnable").open === false;'));
+    st = await state();
+    eq('iterations follow chosen strength', st.iterations, 210000);
+    const rawEnc = await raw();
+    env = JSON.parse(rawEnc);
+    ok('storage envelope is encrypted', env.mode === 'encrypted' && env.kdf.iterations === 210000 && env.format === FORMAT);
+    ok('no plaintext left in browser storage', rawEnc.indexOf('Grocery') < 0 && rawEnc.indexOf('milk and eggs') < 0 && rawEnc.indexOf('second') < 0, rawEnc.length + ' bytes');
+    ok('envelope valid shape', Buffer.from(env.salt, 'base64').length === 16 && Buffer.from(env.iv, 'base64').length === 12 && Buffer.from(env.ct, 'base64').length > 20);
+    /* independent Node-side decrypt */
+    const nodeDec = await nodeDecrypt(env, PASS1);
+    ok('Node webcrypto decrypts the stored ciphertext (independent impl)', nodeDec.notes.length === 1 && nodeDec.notes[0].title === 'Grocery list' && nodeDec.notes[0].body === 'milk and eggs\nbread', JSON.stringify(nodeDec.notes.map(n => n.title)));
+    eq('payload settings saved with the chosen cost', [nodeDec.settings.kdfCost, nodeDec.settings.autoLock], ['fast', '15']);
+    d = await dom();
+    eq('chip flips to Encrypted', d.chip, 'Encrypted');
+    ok('lock button visible after enabling', await ev('const b=document.getElementById("btnLock"); return !b.hidden && b.getBoundingClientRect().height > 20;'));
+    await openSettings();
+    ok('encrypted rows visible now', await ev('return document.getElementById("rowSecPlain").getBoundingClientRect().height === 0 && document.getElementById("rowSecEncrypted").getBoundingClientRect().height > 20 && document.getElementById("rowAutoLock").getBoundingClientRect().height > 20 && document.getElementById("rowSecOff").getBoundingClientRect().height > 20;'));
+    eq('auto-lock select shows default', await ev('return document.getElementById("autoLockSelect").value;'), '15');
+    await closeSettings();
+
+    /* ================= D. lock / unlock ================= */
+    console.log('\n[D] lock + unlock');
+    await ev('window.__notes.lockNow(); return true;');
+    ok('lockNow switches to lock screen', await waitScreen('lock'));
+    ok('lock passphrase field focused', await api.poll('document.activeElement && document.activeElement.id === "lockPass"', 3000) > 0);
+    ok('no note text left in the DOM while locked', await ev('return document.body.innerText.indexOf("Grocery") < 0 && document.getElementById("noteTitle").value === "" && document.getElementById("noteBody").value === "";'));
+    ok('key dropped from memory', await ev('return window.__notes.unlocked() === false;'));
+    await type('#lockPass', 'not-the-passphrase');
+    await click('#lockBtn');
+    ok('wrong passphrase shows error', await api.poll('!document.getElementById("lockError").hidden && document.getElementById("lockError").textContent.includes("Wrong passphrase")', 6000) > 0, await ev('return document.getElementById("lockError").textContent;'));
+    ok('still locked after wrong passphrase', (await screenNow()) === 'lock' && (await ev('return window.__notes.unlocked();')) === false);
+    await type('#lockPass', PASS1);
+    await click('#lockBtn');
+    ok('right passphrase unlocks', await waitScreen('app', 8000));
+    d = await dom();
+    ok('note intact after unlock', d.title === 'Grocery list' && d.body === 'milk and eggs\nbread', d.title);
+    ok('unlock cleared the passphrase field', await ev('return document.getElementById("lockPass").value === "";'));
+
+    /* edit → fresh IV per save, persisted */
+    const ivBefore = JSON.parse(await raw()).iv;
+    await type('#noteBody', 'milk and eggs\nbread\n+ butter');
+    ok('edit saved while encrypted', !!(await waitSaved()));
+    const envAfterEdit = JSON.parse(await raw());
+    ok('every save uses a fresh IV', envAfterEdit.iv !== ivBefore, ivBefore.slice(0, 8) + ' -> ' + envAfterEdit.iv.slice(0, 8));
+    ok('ciphertext changed too', envAfterEdit.ct !== env.ct);
+    const decAfterEdit = await nodeDecrypt(envAfterEdit, PASS1);
+    ok('edit visible to independent decrypt', decAfterEdit.notes[0].body.indexOf('+ butter') >= 0);
+    ok('ciphertext no longer contains old plaintext', (await raw()).indexOf('butter') < 0);
+
+    /* reload → lock screen → unlock → edit persisted */
+    await api.reload(1100);
+    ok('encrypted vault reloads locked', await waitScreen('lock'));
+    ok('reload leaves no plaintext in DOM', await ev('return document.body.innerText.indexOf("Grocery") < 0 && document.body.innerText.indexOf("butter") < 0;'));
+    await type('#lockPass', PASS1);
+    await click('#lockBtn');
+    ok('unlock after reload', await waitScreen('app', 8000));
+    ok('edited body survived reload + unlock', (await dom()).body.indexOf('+ butter') >= 0);
+
+    /* ================= E. change passphrase ================= */
+    console.log('\n[E] change passphrase');
+    await openSettings();
+    await click('#btnChangePass');
+    ok('change dialog opens', await api.poll('document.getElementById("dlgChange").open === true', 2000));
+    eq('strength prefilled from vault settings', await ev('return document.getElementById("chStrength").value;'), 'fast');
+    await type('#chCur', 'wrong-current-pass');
+    await type('#chNew', PASS2);
+    await type('#chNew2', PASS2);
+    await click('#chSubmit');
+    ok('wrong current passphrase rejected', await api.poll('!document.getElementById("chErr").hidden && document.getElementById("chErr").textContent.includes("Current passphrase is wrong")', 8000) > 0, await ev('return document.getElementById("chErr").textContent;'));
+    const stillOld = await nodeDecrypt(JSON.parse(await raw()), PASS1);
+    ok('nothing changed after failed attempt', stillOld.notes[0].title === 'Grocery list' && (await state()).mode === 'encrypted');
+    await type('#chCur', PASS1);
+    await type('#chNew', PASS2);
+    await type('#chNew2', PASS2);
+    await type('#chStrength', 'fast');
+    await click('#chSubmit');
+    ok('passphrase change completes', await api.poll('document.getElementById("dlgChange").open === false && window.__notes.unlocked() === true', 8000) > 0);
+    const newEnv = JSON.parse(await raw());
+    ok('fresh salt on passphrase change', newEnv.salt !== env.salt);
+    const decNew = await nodeDecrypt(newEnv, PASS2);
+    ok('new passphrase decrypts stored vault', decNew.notes[0].body.indexOf('+ butter') >= 0);
+    let oldFails = false; try { await nodeDecrypt(newEnv, PASS1); } catch (e) { oldFails = true; }
+    ok('old passphrase no longer decrypts', oldFails);
+    /* reload: old fails, new works */
+    await api.reload(1100);
+    await waitScreen('lock');
+    await type('#lockPass', PASS1);
+    await click('#lockBtn');
+    ok('old passphrase rejected by UI', await api.poll('!document.getElementById("lockError").hidden && document.getElementById("lockError").textContent.includes("Wrong passphrase")', 8000) > 0);
+    await type('#lockPass', PASS2);
+    await click('#lockBtn');
+    ok('new passphrase unlocks after reload', await waitScreen('app', 8000));
+    ok('note still intact', (await dom()).title === 'Grocery list');
+
+    /* ================= F. auto-lock idle ================= */
+    console.log('\n[F] auto-lock');
+    await openSettings();
+    await type('#autoLockSelect', '5');
+    await waitSaved();
+    await closeSettings();
+    ok('auto-lock timer saved', (await state()).settings.autoLock === '5');
+    const lockedByNever = await ev('window.__notes.setLastActivity(Date.now() - 60000); return window.__notes.checkIdle();');
+    ok('not locked when idle less than timer', lockedByNever === false && (await screenNow()) === 'app');
+    await ev('window.__notes.setLastActivity(Date.now() - 6 * 60000); return true;');
+    ok('idle past timer locks the vault', await api.poll('window.__notes.state().screen === "lock"', 6000) > 0);
+    ok('auto-lock dropped the key', (await ev('return window.__notes.unlocked();')) === false);
+    await type('#lockPass', PASS2);
+    await click('#lockBtn');
+    await waitScreen('app', 8000);
+    ok('unlocked after auto-lock', (await dom()).title === 'Grocery list');
+    /* 'never' disables idle lock */
+    await openSettings();
+    await type('#autoLockSelect', 'never');
+    await waitSaved();
+    await closeSettings();
+    const neverRes = await ev('window.__notes.setLastActivity(Date.now() - 24 * 3600000); return window.__notes.checkIdle();');
+    await new Promise(r => setTimeout(r, 300));
+    ok('"never" prevents idle lock', neverRes === false && (await screenNow()) === 'app');
+    await openSettings();
+    await type('#autoLockSelect', '15');
+    await waitSaved();
+    await closeSettings();
+
+    /* ================= G. export (real download) ================= */
+    console.log('\n[G] export');
+    try {
+      await api.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: DL_DIR });
+    } catch (e) { console.log('  (Page.setDownloadBehavior unavailable: ' + e.message + ')'); }
+    await openSettings();
+    await click('#btnExport');
+    ok('export shows an encrypted-backup toast', await api.poll('[...document.querySelectorAll(".toast")].some(t => t.textContent.indexOf("encrypted backup") >= 0)', 4000) > 0);
+    const exportInfo = await ev('return window.__notes.exportBackup();');
+    ok('export builder returns dated filename + envelope text', /^quiet-notes-backup-\d{4}-\d{2}-\d{2}\.json$/.test(exportInfo.filename) && exportInfo.text === await raw(), exportInfo.filename);
+    ok('exported text is the encrypted envelope', JSON.parse(exportInfo.text).mode === 'encrypted' && exportInfo.text.indexOf('Grocery') < 0);
+    if (!LIVE) {
+      let dlFile = null;
+      for (let i = 0; i < 40 && !dlFile; i++) {
+        const f = fs.readdirSync(DL_DIR).filter(x => /\.json$/.test(x) && !x.endsWith('.crdownload'));
+        if (f.length) dlFile = path.join(DL_DIR, f[0]);
+        else await new Promise(r => setTimeout(r, 150));
+      }
+      ok('export produced a real downloaded file', !!dlFile, dlFile ? path.basename(dlFile) : 'no file in ' + DL_DIR);
+      if (dlFile) {
+        const dlText = fs.readFileSync(dlFile, 'utf8');
+        ok('downloaded file matches stored vault byte-for-byte', dlText === await raw());
+        const dlDec = await nodeDecrypt(JSON.parse(dlText), PASS2);
+        ok('downloaded backup decrypts independently', dlDec.notes[0].title === 'Grocery list');
+      }
+    } else {
+      console.log('  (live run: download file check skipped)');
+    }
+    await closeSettings();
+
+    /* ================= H. import ================= */
+    console.log('\n[H] import');
+    const setFile = async (filePath) => {
+      const doc = await api.send('DOM.getDocument', { depth: 1 });
+      const inp = await api.send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '#importFile' });
+      await api.send('DOM.setFileInputFiles', { files: [filePath], nodeId: inp.nodeId });
+    };
+    /* plain backup → confirm replace → app in plain mode */
+    await openSettings();
+    await click('#btnImport');
+    await setFile(plainFixture);
+    ok('plain import asks before replacing current notes', await api.poll('document.getElementById("dlgConfirm").open === true', 4000) > 0);
+    ok('confirm copy mentions current note count', await ev('return document.getElementById("confMsg").textContent.includes("1 note");'), await ev('return document.getElementById("confMsg").textContent;'));
+    await click('#btnConfOk');
+    ok('plain import applied', await api.poll('window.__notes.state().mode === "plain" && window.__notes.state().noteCount === 1', 4000) > 0);
+    d = await dom();
+    ok('imported note rendered', d.noteTitles[0] === 'Imported note' && d.title === 'Imported note', JSON.stringify(d.noteTitles));
+    eq('chip back to Unencrypted', d.chip, 'Unencrypted');
+    ok('lock button hidden again', await ev('return document.getElementById("btnLock").hidden === true && document.getElementById("btnLock").getBoundingClientRect().height === 0;'));
+    ok('imported plain vault persisted', JSON.parse(await raw()).payload.notes[0].title === 'Imported note');
+
+    /* independently-built encrypted backup → wrong pass, then right pass */
+    await openSettings();
+    await click('#btnImport');
+    await setFile(encFixture);
+    ok('encrypted import opens passphrase dialog', await api.poll('document.getElementById("dlgImport").open === true', 4000) > 0);
+    await type('#impPass', 'definitely-wrong');
+    await click('#impSubmit');
+    ok('wrong backup passphrase rejected', await api.poll('!document.getElementById("impErr").hidden && document.getElementById("impErr").textContent.includes("Wrong passphrase")', 8000) > 0, await ev('return document.getElementById("impErr").textContent;'));
+    ok('vault untouched after failed import passphrase', JSON.parse(await raw()).mode === 'plain' && (await state()).noteCount === 1);
+    await type('#impPass', FIX_PASS);
+    await click('#impSubmit');
+    ok('correct backup passphrase asks to replace', await api.poll('document.getElementById("dlgConfirm").open === true', 8000) > 0);
+    await click('#btnConfOk');
+    ok('encrypted import applied', await api.poll('window.__notes.state().mode === "encrypted" && window.__notes.state().noteCount === 2 && window.__notes.unlocked() === true', 4000) > 0);
+    d = await dom();
+    ok('imported encrypted notes rendered', d.noteTitles.join('|') === 'Imported secret one|Imported secret two', d.noteTitles.join('|'));
+    eq('chip Encrypted after import', d.chip, 'Encrypted');
+    ok('storage now equals the imported encrypted fixture bytes', (await raw()) === JSON.stringify(encEnv));
+    ok('app can read notes built by the gate\'s independent encryptor', (await dom()).title === 'Imported secret one' && (await dom()).body === 'first imported body', (await dom()).title);
+    ok('lock button visible after encrypted import', await ev('return document.getElementById("btnLock").hidden === false;'));
+
+    /* ================= I. disable encryption ================= */
+    console.log('\n[I] disable encryption');
+    await openSettings();
+    await click('#btnDisableEnc');
+    ok('disable dialog opens', await api.poll('document.getElementById("dlgDisable").open === true', 2000));
+    await type('#disPass', 'wrong-wrong-wrong');
+    await click('#disSubmit');
+    ok('wrong passphrase blocks disabling', await api.poll('!document.getElementById("disErr").hidden && document.getElementById("disErr").textContent.includes("Wrong passphrase")', 8000) > 0, await ev('return document.getElementById("disErr").textContent;'));
+    ok('vault stayed encrypted', JSON.parse(await raw()).mode === 'encrypted' && (await state()).mode === 'encrypted');
+    await type('#disPass', FIX_PASS);
+    await click('#disSubmit');
+    ok('disable completes with right passphrase', await api.poll('document.getElementById("dlgDisable").open === false && window.__notes.state().mode === "plain"', 8000) > 0);
+    const plainRaw = await raw();
+    const plainEnvNow = JSON.parse(plainRaw);
+    ok('storage now plain and readable', plainEnvNow.mode === 'plain' && plainRaw.indexOf('Imported secret one') > 0 && plainEnvNow.payload.notes.length === 2);
+    ok('no crypto fields remain in plain vault', !('ct' in plainEnvNow) && !('iv' in plainEnvNow) && !('kdf' in plainEnvNow) && !('salt' in plainEnvNow));
+    eq('chip Unencrypted again', (await dom()).chip, 'Unencrypted');
+    ok('key dropped after disabling', (await ev('return window.__notes.unlocked();')) === false);
+    await api.reload(1100);
+    ok('plain vault opens directly after reload', await waitScreen('app'));
+    ok('notes still there', (await state()).noteCount === 2 && (await dom()).title === 'Imported secret one');
+
+    /* ================= J. erase all ================= */
+    console.log('\n[J] delete all');
+    await openSettings();
+    await click('#btnEraseAll');
+    ok('erase asks for confirmation', await api.poll('document.getElementById("dlgConfirm").open === true', 2000));
+    await click('#btnConfOk');
+    ok('erase empties the vault', await api.poll('window.__notes.state().noteCount === 0', 4000) > 0);
+    d = await dom();
+    ok('empty state returns, editor cleared', d.emptyVisible === true && d.editorVisible === false && d.title === '' && d.body === '');
+    ok('erase persisted', JSON.parse(await raw()).payload.notes.length === 0);
+
+    /* ================= K. mobile layout (390px, mobile:false) ================= */
+    console.log('\n[K] mobile 390px');
+    await click('#btnNewNote');
+    await api.poll('window.__notes.state().noteCount === 1', 2000);
+    await type('#noteTitle', 'Phone note');
+    await type('#noteBody', 'written at 390px');
+    await waitSaved();
+    await api.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+    await api.send('Page.reload', {});
+    await new Promise(r => setTimeout(r, 1000));
+    ok('emulated width is really 390', (await ev('return window.innerWidth;')) === 390, await ev('return window.innerWidth;'));
+    ok('plain vault opens at 390', await waitScreen('app'));
+    ok('landing view is the note list (editor hidden)', await ev('const s=document.getElementById("screenApp"); const sb=getComputedStyle(document.querySelector(".sidebar")).display; const ed=getComputedStyle(document.getElementById("editorPane")).display; return !s.classList.contains("editing") && sb !== "none" && ed === "none";'));
+    ok('no horizontal overflow on list at 390', await ev('return document.documentElement.scrollWidth <= window.innerWidth && document.querySelector(".sidebar").getBoundingClientRect().right <= 390.5;'), 'scrollW=' + await ev('return document.documentElement.scrollWidth;'));
+    await ev('document.querySelector("#noteList .note-item").click(); return true;');
+    ok('tapping a note shows the editor full-screen', await api.poll('getComputedStyle(document.getElementById("editorPane")).display !== "none" && getComputedStyle(document.querySelector(".sidebar")).display === "none"', 3000) > 0);
+    ok('back button visible in editor on mobile', await ev('const b=document.getElementById("btnBack"); return getComputedStyle(b).display !== "none" && b.getBoundingClientRect().width > 10;'));
+    ok('no overflow in editor at 390', await ev('const r=document.getElementById("noteTitle").getBoundingClientRect(), b=document.getElementById("noteBody").getBoundingClientRect(); return document.documentElement.scrollWidth <= 390 && r.right <= 390.5 && b.right <= 390.5 && r.width > 250;'), 'scrollW=' + await ev('return document.documentElement.scrollWidth;'));
+    await click('#btnBack');
+    ok('back returns to the list', await api.poll('getComputedStyle(document.querySelector(".sidebar")).display !== "none" && getComputedStyle(document.getElementById("editorPane")).display === "none"', 2000) > 0);
+
+    /* welcome screen at 390 (fresh storage) */
+    await ev('localStorage.clear(); return true;');
+    await api.send('Page.reload', {});
+    await new Promise(r => setTimeout(r, 900));
+    ok('welcome shows with fresh storage at 390', await waitScreen('welcome'));
+    ok('welcome card fits 390', await ev('const c=document.querySelector("#screenWelcome .card").getBoundingClientRect(); return document.documentElement.scrollWidth <= 390 && c.left >= 0 && c.right <= 390.5 && c.height > 300;'), 'scrollW=' + await ev('return document.documentElement.scrollWidth;'));
+    ok('both welcome choices fit inside the card', await ev('const c=document.querySelector("#screenWelcome .card").getBoundingClientRect(); return ["#choicePlain","#choiceEnc"].every(s=>{const r=document.querySelector(s).getBoundingClientRect(); return r.left >= c.left - 0.5 && r.right <= c.right + 0.5 && r.height > 40;});'));
+
+    /* ================= console ================= */
+    console.log('\n[L] console');
+    ok('zero uncaught exceptions / console errors during the whole session', api.errors.length === 0, api.errors.slice(0, 3).join(' || '));
+  });
+
+  console.log('\n==================================================');
+  console.log('browser_check: ' + pass + ' passed, ' + fail + ' failed');
+  try { fs.rmSync(SCRATCH, { recursive: true, force: true }); } catch (e) {}
+  if (fail) { console.log('FAILED: ' + failures.join(' | ')); process.exit(1); }
+})().catch(e => { console.error('GATE ERROR: ' + (e && e.stack || e)); try { fs.rmSync(SCRATCH, { recursive: true, force: true }); } catch (_) {} process.exit(1); });
