@@ -1,21 +1,57 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="paper">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>Quiet Notes</title>
+<meta name="theme-color" content="#f5f4f0">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f5d50'/%3E%3Cpath d='M10 10h12M10 16h12M10 22h7' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>
+/* Apply the saved colour theme before first paint. Stored apart from the vault, never encrypted. */
+(function () { try { var t = localStorage.getItem('quiet-notes.theme'); if (t === 'paper' || t === 'night' || t === 'amber') document.documentElement.setAttribute('data-theme', t); } catch (e) {} })();
+</script>
 <style>
 *,*::before,*::after{box-sizing:border-box}
+/* ---------- palettes: every colour in the app is one of these tokens ---------- */
 :root{
-  --bg:#f5f4f0; --panel:#ffffff; --ink:#1e1d1a; --muted:#78746c; --faint:#a6a196; --line:#e8e4dc; --line-strong:#d9d4c9;
-  --accent:#2f5d50; --accent-hover:#274d43; --accent-soft:#e7f0ec;
-  --danger:#a8382c; --danger-hover:#8e2e24; --danger-soft:#f9eae7;
-  --warn-bg:#f7ecd9; --warn-ink:#82551a;
+  color-scheme:light;
+  /* paper (default, light) */
+  --bg:#f5f4f0; --bg2:#faf9f6; --panel:#ffffff; --line:#e8e4dc; --line-strong:#d9d4c9;
+  --ink:#1e1d1a; --muted:#6c6860; --faint:#958c7f; --placeholder:#b3aca0;
+  --accent:#2f5d50; --accent-hover:#274d43; --on-accent:#ffffff; --accent-soft:#e7f0ec;
+  --danger:#a8382c; --danger-hover:#8e2e24; --on-danger:#ffffff; --danger-soft:#f9eae7;
+  --warn-bg:#f7ecd9; --warn-ink:#7d4f12;
+  --hover:#efede7; --hover-soft:#f6f4ef; --focus-ring:rgba(47,93,80,.16);
+  --backdrop:rgba(24,23,21,.36); --shadow:rgba(24,23,21,.22); --card-shadow:rgba(30,29,26,.06);
+  --toast-bg:#2a2926; --toast-ink:#f5f4f0; --toast-warn:#6d4a15; --toast-err:#8e2e24;
   --sans:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
 }
+html[data-theme="night"]{
+  color-scheme:dark;
+  --bg:#0e1116; --bg2:#12161d; --panel:#171c24; --line:#252d3a; --line-strong:#3a4759;
+  --ink:#e8ecf2; --muted:#99a6b8; --faint:#7c8ba1; --placeholder:#5d6b80;
+  --accent:#74c7a6; --accent-hover:#8ad6b7; --on-accent:#06130e; --accent-soft:#17332b;
+  --danger:#f08a7e; --danger-hover:#f5a196; --on-danger:#230b08; --danger-soft:#3a1c18;
+  --warn-bg:#382a13; --warn-ink:#f0c36a;
+  --hover:#222a36; --hover-soft:#1d2530; --focus-ring:rgba(116,199,166,.30);
+  --backdrop:rgba(0,0,0,.58); --shadow:rgba(0,0,0,.55); --card-shadow:rgba(0,0,0,.4);
+  --toast-bg:#2b3542; --toast-ink:#eef2f8; --toast-warn:#6d4a15; --toast-err:#8e2e24;
+}
+html[data-theme="amber"]{
+  color-scheme:dark;
+  /* low blue light: every surface and ink has blue strictly below red */
+  --bg:#120d06; --bg2:#18120a; --panel:#1f1709; --line:#3a2c14; --line-strong:#55401e;
+  --ink:#f2e2c4; --muted:#c2a983; --faint:#9b8360; --placeholder:#806c4c;
+  --accent:#f0a93a; --accent-hover:#ffbb5c; --on-accent:#22160a; --accent-soft:#35260f;
+  --danger:#e2704a; --danger-hover:#ef8460; --on-danger:#1f0e08; --danger-soft:#3a2015;
+  --warn-bg:#33250f; --warn-ink:#f0c36a;
+  --hover:#2a1f0f; --hover-soft:#231a0c; --focus-ring:rgba(240,169,58,.30);
+  --backdrop:rgba(10,6,2,.62); --shadow:rgba(0,0,0,.55); --card-shadow:rgba(0,0,0,.42);
+  --toast-bg:#2b1f0e; --toast-ink:#f6e9cf; --toast-warn:#6d4a15; --toast-err:#8e2e24;
+}
+
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
@@ -24,19 +60,20 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 /* ---------- generic controls ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;border-radius:9px;padding:9px 14px;font-weight:600;font-size:14px;cursor:pointer;background:transparent;transition:background .15s,border-color .15s,color .15s;white-space:nowrap}
-.btn.primary{background:var(--accent);color:#fff}
+.btn.primary{background:var(--accent);color:var(--on-accent)}
 .btn.primary:hover{background:var(--accent-hover)}
 .btn.ghost{border-color:var(--line-strong);color:var(--ink);background:var(--panel)}
-.btn.ghost:hover{background:#f6f4ef}
-.btn.danger{background:var(--danger);color:#fff}
+.btn.ghost:hover{background:var(--hover-soft)}
+.btn.danger{background:var(--danger);color:var(--on-danger)}
 .btn.danger:hover{background:var(--danger-hover)}
 .btn.danger-text{color:var(--danger)}
 .btn.danger-text:hover{background:var(--danger-soft)}
 .btn:disabled{opacity:.55;cursor:default}
 .icon-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;border:none;background:transparent;color:var(--muted);cursor:pointer;padding:0}
-.icon-btn:hover{background:#efede7;color:var(--ink)}
-.text-input,.select{width:100%;border:1px solid var(--line-strong);background:#fff;border-radius:9px;padding:10px 12px;font-size:15px}
-.text-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,93,80,.14)}
+.icon-btn:hover{background:var(--hover);color:var(--ink)}
+.text-input,.select{width:100%;border:1px solid var(--line-strong);background:var(--panel);border-radius:9px;padding:10px 12px;font-size:15px}
+.text-input::placeholder{color:var(--placeholder)}
+.text-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus-ring)}
 .select{width:auto;padding:7px 10px;font-size:14px;cursor:pointer}
 .err{margin:10px 0 0;color:var(--danger);font-size:13.5px}
 .muted{color:var(--muted)}
@@ -47,12 +84,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 /* ---------- centered screens (welcome / lock) ---------- */
 .screen.center{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px}
-.card{width:100%;max-width:460px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:34px 32px 30px;box-shadow:0 1px 2px rgba(30,29,26,.04),0 12px 32px rgba(30,29,26,.05)}
+.card{width:100%;max-width:460px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:34px 32px 30px;box-shadow:0 1px 2px var(--card-shadow),0 12px 32px var(--card-shadow)}
 .card h1{font-family:var(--serif);font-size:25px;line-height:1.22;margin:18px 0 8px;letter-spacing:-.2px}
 .card .lead{margin:0 0 22px;color:var(--muted);font-size:14.5px}
 
-.choice{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;border:1.5px solid var(--line);border-radius:12px;background:#fff;padding:15px 16px;cursor:pointer;transition:border-color .15s,background .15s;margin-bottom:10px}
-.choice:hover{border-color:var(--accent);background:#fbfdfc}
+.choice{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;border:1.5px solid var(--line);border-radius:12px;background:var(--panel);padding:15px 16px;cursor:pointer;transition:border-color .15s,background .15s;margin-bottom:10px}
+.choice:hover{border-color:var(--accent);background:var(--hover-soft)}
 .choice-name{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px}
 .choice-desc{color:var(--muted);font-size:13.5px;line-height:1.45}
 .badge{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border-radius:99px;padding:2px 8px}
@@ -63,19 +100,22 @@ button,input,select,textarea{font:inherit;color:inherit}
 .link-btn{border:none;background:none;padding:0;color:var(--muted);font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .link-btn:hover{color:var(--ink)}
 .welcome-foot{margin:18px 0 0;text-align:center}
+.theme-line{margin:16px 0 0;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--muted)}
+.theme-line label{font-size:13px;font-weight:500;color:var(--muted);margin:0}
+.theme-line .select{padding:5px 8px;font-size:13px;border-radius:8px;max-width:100%}
 
 /* ---------- workspace ---------- */
 .workspace{display:grid;grid-template-columns:300px minmax(0,1fr);height:100vh;height:100dvh;background:var(--panel)}
-.sidebar{display:flex;flex-direction:column;min-width:0;background:#faf9f6;border-right:1px solid var(--line)}
+.sidebar{display:flex;flex-direction:column;min-width:0;background:var(--bg2);border-right:1px solid var(--line)}
 .side-head{display:flex;align-items:center;justify-content:space-between;padding:16px 14px 10px 18px}
 .side-head-actions{display:flex;gap:2px}
 .side-tools{padding:4px 14px 10px;display:flex;flex-direction:column;gap:8px}
-.side-tools .text-input{padding:8px 11px;font-size:14px;background:#fff}
+.side-tools .text-input{padding:8px 11px;font-size:14px;background:var(--panel)}
 .note-list{list-style:none;margin:0;padding:4px 10px 10px;flex:1;overflow-y:auto;min-height:0}
 .note-list li{margin:0}
 .note-empty{padding:18px 10px;color:var(--muted);font-size:13.5px;line-height:1.5}
 .note-item{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:none;background:transparent;border-radius:10px;padding:10px 11px;cursor:pointer;position:relative}
-.note-item:hover{background:#f0eee8}
+.note-item:hover{background:var(--hover)}
 .note-item.selected{background:var(--accent-soft)}
 .ni-title{font-weight:600;font-size:14px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;word-break:break-word;padding-right:4px}
 .ni-preview{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.4;word-break:break-word}
@@ -98,14 +138,14 @@ button,input,select,textarea{font:inherit;color:inherit}
 .ed-bar #btnDelete{padding:5px 10px;font-size:13px;margin-right:-6px}
 .note-title{width:100%;border:none;background:transparent;font-family:var(--serif);font-size:27px;font-weight:700;line-height:1.25;padding:16px 0 6px;letter-spacing:-.2px}
 .note-title:focus{outline:none}
-.note-title::placeholder{color:#c3bfb5}
+.note-title::placeholder{color:var(--placeholder)}
 .note-body{flex:1;width:100%;border:none;background:transparent;resize:none;font-size:16px;line-height:1.65;padding:6px 0 28px;min-height:0}
 .note-body:focus{outline:none}
-.note-body::placeholder{color:#c3bfb5}
+.note-body::placeholder{color:var(--placeholder)}
 
 /* ---------- dialogs ---------- */
-.dlg{border:none;border-radius:16px;padding:24px 26px 20px;width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow-y:auto;background:var(--panel);color:var(--ink);box-shadow:0 22px 70px rgba(24,23,21,.22)}
-.dlg::backdrop{background:rgba(24,23,21,.36)}
+.dlg{border:none;border-radius:16px;padding:24px 26px 20px;width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow-y:auto;background:var(--panel);color:var(--ink);box-shadow:0 22px 70px var(--shadow)}
+.dlg::backdrop{background:var(--backdrop)}
 .dlg-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
 .dlg h2{font-family:var(--serif);font-size:21px;margin:0;letter-spacing:-.1px}
 .dlg-lead{color:var(--muted);font-size:13.5px;line-height:1.55;margin:6px 0 16px}
@@ -114,17 +154,19 @@ button,input,select,textarea{font:inherit;color:inherit}
 .set-row:last-child{border-bottom:none}
 .set-text{flex:1;min-width:170px}
 .set-label{font-weight:600;font-size:14.5px}
+.dlg label.set-label{display:block;font-size:14.5px;font-weight:600;color:var(--ink);margin-bottom:1px}
 .set-sub{font-size:12.5px;color:var(--muted);line-height:1.45;margin-top:1px}
 .set-actions{display:flex;gap:8px;flex-wrap:wrap}
+.set-row .select{max-width:100%}
 .dlg-foot{font-size:12px;color:var(--faint);margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line)}
 .dlg-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 .tip{font-size:12px;color:var(--muted);margin:4px 0 0;line-height:1.45}
 
 /* ---------- toasts ---------- */
 .toasts{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:50;pointer-events:none;width:max-content;max-width:calc(100vw - 32px)}
-.toast{background:#2a2926;color:#f5f4f0;border-radius:10px;padding:9px 14px;font-size:13.5px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.18);transition:opacity .3s;max-width:100%}
-.toast.warn{background:#6d4a15}
-.toast.err{background:#8e2e24}
+.toast{background:var(--toast-bg);color:var(--toast-ink);border-radius:10px;padding:9px 14px;font-size:13.5px;line-height:1.4;box-shadow:0 8px 24px var(--shadow);transition:opacity .3s;max-width:100%}
+.toast.warn{background:var(--toast-warn)}
+.toast.err{background:var(--toast-err)}
 .toast.out{opacity:0}
 
 /* ---------- responsive ---------- */
@@ -160,6 +202,7 @@ button,input,select,textarea{font:inherit;color:inherit}
           <span class="choice-desc">Encrypted with AES-256-GCM. You enter a passphrase each time you open it.</span>
         </button>
         <p class="welcome-foot"><button type="button" class="link-btn" id="btnImportFromWelcome">Import a backup instead</button></p>
+        <p class="tip" style="text-align:center;margin-top:10px">Works offline — save this page as a file (Ctrl+S) and open it any time.</p>
       </div>
 
       <div id="welcomeEnc" hidden>
@@ -184,6 +227,13 @@ button,input,select,textarea{font:inherit;color:inherit}
           </div>
         </form>
       </div>
+      <p class="theme-line"><label for="themeSelectWelcome">Theme</label>
+        <select class="select" id="themeSelectWelcome">
+          <option value="paper">Light</option>
+          <option value="night">Dark</option>
+          <option value="amber">Low blue light</option>
+        </select>
+      </p>
     </div>
   </section>
 
@@ -201,6 +251,13 @@ button,input,select,textarea{font:inherit;color:inherit}
           <button type="submit" class="btn primary" id="lockBtn">Unlock</button>
         </div>
       </form>
+      <p class="theme-line"><label for="themeSelectLock">Theme</label>
+        <select class="select" id="themeSelectLock">
+          <option value="paper">Light</option>
+          <option value="night">Dark</option>
+          <option value="amber">Low blue light</option>
+        </select>
+      </p>
     </div>
   </section>
 
@@ -245,6 +302,14 @@ button,input,select,textarea{font:inherit;color:inherit}
 <!-- ============ DIALOGS ============ -->
 <dialog id="dlgSettings" class="dlg">
   <div class="dlg-head"><h2>Settings</h2><button type="button" class="icon-btn" id="btnCloseSettings" aria-label="Close settings">✕</button></div>
+  <div class="set-row">
+    <div class="set-text"><label class="set-label" for="themeSelect">Theme</label><div class="set-sub">Low blue light uses a warm amber palette — easier on the eyes at night.</div></div>
+    <select class="select" id="themeSelect" aria-label="Theme">
+      <option value="paper">Light</option>
+      <option value="night">Dark</option>
+      <option value="amber">Low blue light</option>
+    </select>
+  </div>
   <div class="set-row">
     <div class="set-text"><div class="set-label">Privacy</div><div class="set-sub" id="setModeText"></div></div>
   </div>
@@ -609,6 +674,34 @@ const CORE = (function () {
     query: '',
     dirty: false
   };
+
+  /* ================= colour themes (stored apart from the vault) ================= */
+  const THEME_KEY = 'quiet-notes.theme';
+  const DEFAULT_THEME = 'paper';
+  const THEMES = {
+    paper: { name: 'Light', meta: '#f5f4f0' },
+    night: { name: 'Dark', meta: '#0e1116' },
+    amber: { name: 'Low blue light', meta: '#120d06' }
+  };
+  const THEME_SELECTS = ['themeSelect', 'themeSelectWelcome', 'themeSelectLock'];
+
+  function currentTheme() {
+    const t = document.documentElement.getAttribute('data-theme');
+    return THEMES[t] ? t : DEFAULT_THEME;
+  }
+  function applyTheme(id, persist) {
+    const theme = THEMES[id] ? id : DEFAULT_THEME;
+    document.documentElement.setAttribute('data-theme', theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', THEMES[theme].meta);
+    if (persist !== false) { try { localStorage.setItem(THEME_KEY, theme); } catch (e) {} }
+    THEME_SELECTS.forEach(function (sid) { const el = $(sid); if (el) el.value = theme; });
+    return theme;
+  }
+  THEME_SELECTS.forEach(function (sid) {
+    const el = $(sid);
+    if (el) el.addEventListener('change', function () { applyTheme(el.value, true); });
+  });
 
   /* ================= helpers ================= */
   function showScreen(name) {
@@ -1363,10 +1456,21 @@ const CORE = (function () {
     lockNow: lockNow,
     saveNow: saveNow,
     exportBackup: exportBackup,
-    unlocked: function () { return !!S.key; }
+    unlocked: function () { return !!S.key; },
+    theme: function () {
+      var selects = {};
+      THEME_SELECTS.forEach(function (sid) { var el = $(sid); if (el) selects[sid] = el.value; });
+      return {
+        attr: document.documentElement.getAttribute('data-theme'),
+        stored: (function () { try { return localStorage.getItem(THEME_KEY); } catch (e) { return null; } })(),
+        meta: document.querySelector('meta[name="theme-color"]').getAttribute('content'),
+        selects: selects
+      };
+    }
   };
 
   /* ================= go ================= */
+  applyTheme(currentTheme(), false);
   boot();
 })();
 </script>

@@ -115,6 +115,48 @@ const FIX_PASS = 'backup-fixture-pass';
     const closeSettings = async () => { await click('#btnCloseSettings'); };
     const rect = (sel) => ev('const el=document.querySelector(' + JSON.stringify(sel) + '); if(!el) return null; const r=el.getBoundingClientRect(); return {w:r.width,h:r.height};');
 
+    /* colour helpers + one-shot theme probe for the theming assertions */
+    const parseColor = (css) => {
+      if (!css) return null;
+      const m = String(css).match(/rgba?\(([^)]+)\)/);
+      if (m) return m[1].split(',').slice(0, 3).map(x => parseFloat(x));
+      const h = String(css).trim().replace('#', '');
+      if (/^[0-9a-fA-F]{6}$/.test(h)) return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+      return null;
+    };
+    const relLum = (css) => {
+      const c = parseColor(css); if (!c) return null;
+      const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+    };
+    const contrastOf = (a, b) => {
+      const la = relLum(a), lb = relLum(b);
+      if (la === null || lb === null) return 0;
+      return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    };
+    const sameRgb = (a, b) => {
+      const x = parseColor(a), y = parseColor(b);
+      return !!x && !!y && x[0] === y[0] && x[1] === y[1] && x[2] === y[2];
+    };
+    const themeProbe = () => ev(
+      'const rs = getComputedStyle(document.documentElement);' +
+      'const cs = getComputedStyle(document.body);' +
+      'const g = (n) => rs.getPropertyValue(n).trim();' +
+      'const side = document.querySelector(".sidebar");' +
+      'const btn = document.getElementById("btnNewNote");' +
+      'const chip = document.getElementById("modeChip");' +
+      'const sel = document.querySelector("#noteList .note-item.selected");' +
+      'const toks = {};' +
+      '["bg","bg2","panel","line","line-strong","ink","muted","faint","placeholder","accent","accent-hover","on-accent","accent-soft","danger","danger-hover","on-danger","danger-soft","warn-bg","warn-ink","hover","hover-soft","toast-bg","toast-ink","toast-warn","toast-err"].forEach(n => { toks[n] = g("--" + n); });' +
+      'return { attr: document.documentElement.getAttribute("data-theme"), scheme: rs.colorScheme, bodyBg: cs.backgroundColor, bodyInk: cs.color,' +
+      ' sideBg: getComputedStyle(side).backgroundColor, btnBg: getComputedStyle(btn).backgroundColor, btnInk: getComputedStyle(btn).color,' +
+      ' chipBg: getComputedStyle(chip).backgroundColor, chipInk: getComputedStyle(chip).color,' +
+      ' selBg: sel ? getComputedStyle(sel).backgroundColor : null, selInk: sel ? getComputedStyle(sel).color : null,' +
+      ' meta: document.querySelector("meta[name=\\"theme-color\\"]").content,' +
+      ' stored: (function(){ try { return localStorage.getItem("quiet-notes.theme"); } catch (e) { return null; } })(),' +
+      ' selects: { settings: document.getElementById("themeSelect").value, lock: document.getElementById("themeSelectLock").value, welcome: document.getElementById("themeSelectWelcome").value }, toks: toks };'
+    );
+
     /* ================= A. boot / welcome ================= */
     console.log('\n[A] boot + welcome');
     ok('single launch attempt (no hidden driver retry)', api.attempt === 1, 'attempt=' + api.attempt);
@@ -125,6 +167,8 @@ const FIX_PASS = 'backup-fixture-pass';
     ok('two first-run choices rendered', await ev('const p=document.getElementById("choicePlain").getBoundingClientRect(), e=document.getElementById("choiceEnc").getBoundingClientRect(); return p.height>40 && e.height>40;'));
     ok('recommended badge on encrypted choice', await ev('return document.querySelector("#choiceEnc .badge").textContent === "Recommended";'));
     ok('encrypted form hidden on welcome', await ev('return document.getElementById("welcomeEnc").hidden === true && document.getElementById("formWelcomeEnc").getBoundingClientRect().height === 0;'));
+    ok('default theme is paper with no stored override', await ev('return window.__notes.theme().attr === "paper" && window.__notes.theme().stored === null;'));
+    ok('welcome theme picker is present, labelled and visible', await ev('const s=document.getElementById("themeSelectWelcome"); const l=document.querySelector(\'label[for="themeSelectWelcome"]\'); return !!s && !!l && s.value === "paper" && s.getBoundingClientRect().height > 15;'));
 
     /* ================= B. plain mode ================= */
     console.log('\n[B] plain mode');
@@ -326,6 +370,96 @@ const FIX_PASS = 'backup-fixture-pass';
     ok('new passphrase unlocks after reload', await waitScreen('app', 8000));
     ok('note still intact', (await dom()).title === 'Grocery list');
 
+    /* ================= E2. colour themes ================= */
+    console.log('\n[E2] themes');
+    const EXPECT_THEME = {
+      paper: { scheme: 'light', meta: '#f5f4f0', dark: false },
+      night: { scheme: 'dark', meta: '#0e1116', dark: true },
+      amber: { scheme: 'dark', meta: '#120d06', dark: true }
+    };
+    const THEME_PAIRS = [
+      ['ink', 'bg', 7], ['ink', 'panel', 7], ['muted', 'panel', 4.5], ['muted', 'bg2', 4.5], ['faint', 'panel', 3],
+      ['accent', 'panel', 4.5], ['accent', 'accent-soft', 4.5], ['on-accent', 'accent', 4.5],
+      ['danger', 'panel', 4.5], ['on-danger', 'danger', 4.5], ['warn-ink', 'warn-bg', 4.5],
+      ['toast-ink', 'toast-bg', 7], ['ink', 'accent-soft', 7]
+    ];
+    const themeBefore = { raw: await raw(), dom: await dom(), count: (await state()).noteCount };
+    await openSettings();
+    const seenBgs = [];
+    for (const t of ['paper', 'night', 'amber']) {
+      await type('#themeSelect', t);
+      await new Promise(r => setTimeout(r, 260)); /* let the 150ms button colour transitions settle */
+      const p = await themeProbe();
+      const ex = EXPECT_THEME[t];
+      eq(t + ': data-theme attribute', p.attr, t);
+      eq(t + ': stored under its own key', p.stored, t);
+      eq(t + ': meta theme-color mirrors palette bg', p.meta, ex.meta);
+      ok(t + ': computed color-scheme is ' + ex.scheme, p.scheme.indexOf(ex.scheme) >= 0, p.scheme);
+      ok(t + ': all three selects synced', p.selects.settings === t && p.selects.lock === t && p.selects.welcome === t, JSON.stringify(p.selects));
+      ok(t + ': body paints the palette bg + ink', sameRgb(p.bodyBg, p.toks.bg) && sameRgb(p.bodyInk, p.toks.ink), p.bodyBg + ' / ' + p.bodyInk);
+      ok(t + ': sidebar paints --bg2', sameRgb(p.sideBg, p.toks.bg2), p.sideBg);
+      ok(t + ': primary button paints --accent with --on-accent label', sameRgb(p.btnBg, p.toks.accent) && sameRgb(p.btnInk, p.toks['on-accent']), p.btnBg + ' / ' + p.btnInk);
+      ok(t + ': encrypted-mode chip paints --accent-soft with --accent text', sameRgb(p.chipBg, p.toks['accent-soft']) && sameRgb(p.chipInk, p.toks.accent), p.chipBg + ' / ' + p.chipInk);
+      ok(t + ': selected note paints --accent-soft', sameRgb(p.selBg, p.toks['accent-soft']), String(p.selBg));
+      const fails = [];
+      for (const [fg, bg, floor] of THEME_PAIRS) {
+        const v = contrastOf(p.toks[fg], p.toks[bg]);
+        if (!(v >= floor)) fails.push(fg + '/' + bg + '=' + v.toFixed(2) + '(' + floor + ')');
+      }
+      ok(t + ': all ' + THEME_PAIRS.length + ' token contrast floors met', fails.length === 0, fails.join(' ') || 'ok');
+      ok(t + ': rendered body text on page bg >= 7:1', contrastOf(p.bodyInk, p.bodyBg) >= 7, contrastOf(p.bodyInk, p.bodyBg).toFixed(2));
+      ok(t + ': rendered primary button label >= 4.5:1', contrastOf(p.btnInk, p.btnBg) >= 4.5, contrastOf(p.btnInk, p.btnBg).toFixed(2));
+      ok(t + ': rendered chip label >= 4.5:1', contrastOf(p.chipInk, p.chipBg) >= 4.5, contrastOf(p.chipInk, p.chipBg).toFixed(2));
+      if (ex.dark) ok(t + ': page background is dark (luminance < 0.1)', relLum(p.bodyBg) < 0.1, relLum(p.bodyBg).toFixed(3));
+      else ok(t + ': page background is light (luminance > 0.5)', relLum(p.bodyBg) > 0.5, relLum(p.bodyBg).toFixed(3));
+      if (t === 'amber') {
+        const warmKeys = ['bg', 'bg2', 'panel', 'ink', 'muted', 'faint', 'accent', 'accent-hover', 'accent-soft', 'danger', 'warn-bg', 'warn-ink', 'line', 'toast-bg'];
+        const cold = warmKeys.filter(k => { const c = parseColor(p.toks[k]); return !c || !(c[2] < c[0]); });
+        ok('amber: blue < red on every rendered surface/ink token', cold.length === 0, cold.join(',') || 'all warm');
+        const a = parseColor(p.bodyBg), b = parseColor(p.sideBg), c2 = parseColor(p.bodyInk);
+        ok('amber: rendered page, sidebar and text are warm', !!(a && b && c2) && a[2] < a[0] && b[2] < b[0] && c2[2] < c2[0], p.bodyBg + ' / ' + p.sideBg + ' / ' + p.bodyInk);
+      }
+      seenBgs.push(String(p.bodyBg));
+    }
+    eq('three themes paint three distinct page backgrounds', new Set(seenBgs).size, 3);
+    ok('theme switching never rewrote the vault', (await raw()) === themeBefore.raw);
+    eq('theme switching did not re-encrypt (same IV)', JSON.parse(await raw()).iv, JSON.parse(themeBefore.raw).iv);
+    d = await dom();
+    ok('theme switching leaves the open note untouched', d.title === themeBefore.dom.title && d.body === themeBefore.dom.body && (await state()).noteCount === themeBefore.count);
+    eq('browser storage holds exactly the vault + theme keys', await ev('return Object.keys(localStorage).sort().join(",");'), 'quiet-notes.theme,quiet-notes/vault/v1');
+    await type('#themeSelect', 'night');
+    await closeSettings();
+
+    /* theme persists across reload into the lock screen; lock picker works while locked */
+    await api.reload(1100);
+    ok('reload lands on the lock screen', await waitScreen('lock'));
+    let tp = await themeProbe();
+    eq('night persisted across reload (html attribute)', tp.attr, 'night');
+    ok('lock screen paints the persisted dark theme', relLum(tp.bodyBg) < 0.1 && sameRgb(tp.bodyBg, tp.toks.bg), tp.bodyBg);
+    eq('lock-screen picker shows the persisted theme', tp.selects.lock, 'night');
+    await type('#themeSelectLock', 'amber');
+    tp = await themeProbe();
+    ok('lock-screen picker switches theme while locked', tp.attr === 'amber' && tp.stored === 'amber' && tp.selects.lock === 'amber' && tp.meta === '#120d06', tp.attr + '/' + tp.stored);
+    ok('locked theme switch does not touch the vault', (await raw()) === themeBefore.raw);
+    ok('lock card paints --panel in amber', sameRgb(await ev('return getComputedStyle(document.querySelector("#screenLock .card")).backgroundColor;'), tp.toks.panel));
+
+    /* bogus stored value falls back to default silently */
+    await ev('localStorage.setItem("quiet-notes.theme", "neon"); return true;');
+    await api.reload(1100);
+    await waitScreen('lock');
+    tp = await themeProbe();
+    ok('unknown stored theme falls back to paper', tp.attr === 'paper' && tp.meta === '#f5f4f0' && tp.selects.lock === 'paper', tp.attr + ' stored=' + tp.stored);
+    ok('fallback paints the light palette', relLum(tp.bodyBg) > 0.5, relLum(tp.bodyBg).toFixed(2));
+    await type('#lockPass', PASS2);
+    await click('#lockBtn');
+    ok('unlock still works after theme reloads', await waitScreen('app', 8000));
+    ok('note intact after theme reloads', (await dom()).title === 'Grocery list');
+    await openSettings();
+    await type('#themeSelect', 'paper');
+    await closeSettings();
+    eq('choosing a valid theme repairs the stored value', await ev('return localStorage.getItem("quiet-notes.theme");'), 'paper');
+    ok('vault bytes untouched by the whole theme round-trip', (await raw()) === themeBefore.raw);
+
     /* ================= F. auto-lock idle ================= */
     console.log('\n[F] auto-lock');
     await openSettings();
@@ -474,6 +608,10 @@ const FIX_PASS = 'backup-fixture-pass';
     ok('plain vault opens at 390', await waitScreen('app'));
     ok('landing view is the note list (editor hidden)', await ev('const s=document.getElementById("screenApp"); const sb=getComputedStyle(document.querySelector(".sidebar")).display; const ed=getComputedStyle(document.getElementById("editorPane")).display; return !s.classList.contains("editing") && sb !== "none" && ed === "none";'));
     ok('no horizontal overflow on list at 390', await ev('return document.documentElement.scrollWidth <= window.innerWidth && document.querySelector(".sidebar").getBoundingClientRect().right <= 390.5;'), 'scrollW=' + await ev('return document.documentElement.scrollWidth;'));
+    await openSettings();
+    ok('settings dialog fits 390', await ev('const d=document.getElementById("dlgSettings").getBoundingClientRect(); return d.left >= 0 && d.right <= 390.5 && d.width <= 390 && document.documentElement.scrollWidth <= 390;'), 'scrollW=' + await ev('return document.documentElement.scrollWidth;'));
+    ok('theme row + select fit inside the dialog at 390', await ev('const d=document.getElementById("dlgSettings").getBoundingClientRect(); const s=document.getElementById("themeSelect").getBoundingClientRect(); const l=document.querySelector(\'label[for="themeSelect"]\').getBoundingClientRect(); return s.right <= d.right + 0.5 && s.left >= d.left - 0.5 && l.right <= d.right + 0.5 && s.height > 20;'), 'selectW=' + await ev('return Math.round(document.getElementById("themeSelect").getBoundingClientRect().width);'));
+    await closeSettings();
     await ev('document.querySelector("#noteList .note-item").click(); return true;');
     ok('tapping a note shows the editor full-screen', await api.poll('getComputedStyle(document.getElementById("editorPane")).display !== "none" && getComputedStyle(document.querySelector(".sidebar")).display === "none"', 3000) > 0);
     ok('back button visible in editor on mobile', await ev('const b=document.getElementById("btnBack"); return getComputedStyle(b).display !== "none" && b.getBoundingClientRect().width > 10;'));
@@ -488,6 +626,14 @@ const FIX_PASS = 'backup-fixture-pass';
     ok('welcome shows with fresh storage at 390', await waitScreen('welcome'));
     ok('welcome card fits 390', await ev('const c=document.querySelector("#screenWelcome .card").getBoundingClientRect(); return document.documentElement.scrollWidth <= 390 && c.left >= 0 && c.right <= 390.5 && c.height > 300;'), 'scrollW=' + await ev('return document.documentElement.scrollWidth;'));
     ok('both welcome choices fit inside the card', await ev('const c=document.querySelector("#screenWelcome .card").getBoundingClientRect(); return ["#choicePlain","#choiceEnc"].every(s=>{const r=document.querySelector(s).getBoundingClientRect(); return r.left >= c.left - 0.5 && r.right <= c.right + 0.5 && r.height > 40;});'));
+    ok('welcome theme picker visible inside the card at 390', await ev('const c=document.querySelector("#screenWelcome .card").getBoundingClientRect(); const s=document.getElementById("themeSelectWelcome"); const r=s.getBoundingClientRect(); return r.height > 15 && r.width > 40 && r.right <= c.right + 0.5 && r.left >= c.left - 0.5 && s.value === "paper";'));
+    await type('#themeSelectWelcome', 'amber');
+    tp = await themeProbe();
+    ok('welcome picker switches to low blue light', tp.attr === 'amber' && tp.stored === 'amber' && tp.meta === '#120d06' && sameRgb(tp.bodyBg, tp.toks.bg) && relLum(tp.bodyBg) < 0.1, tp.attr);
+    ok('welcome card paints --panel in amber', sameRgb(await ev('return getComputedStyle(document.querySelector("#screenWelcome .card")).backgroundColor;'), tp.toks.panel));
+    ok('amber welcome stays within 390 (no overflow)', await ev('return document.documentElement.scrollWidth <= 390 && document.querySelector("#screenWelcome .card").getBoundingClientRect().right <= 390.5;'), 'scrollW=' + await ev('return document.documentElement.scrollWidth;'));
+    await type('#themeSelectWelcome', 'paper');
+    ok('welcome picker returns to paper', await ev('return window.__notes.theme().attr === "paper" && window.__notes.theme().stored === "paper";'));
 
     /* ================= console ================= */
     console.log('\n[L] console');

@@ -63,7 +63,128 @@ while ((m = idRe.exec(html))) usedIds.add(m[1]);
 const missing = [...usedIds].filter(id => html.indexOf('id="' + id + '"') < 0);
 ok('all ' + usedIds.size + ' $("id") lookups exist in markup', missing.length === 0, missing.join(',') || 'all resolve');
 
-ok('single inline <script> block', (html.match(/<script\b/gi) || []).length === 1 && (html.match(/<\/script>/gi) || []).length === 1);
+const scriptTags = html.match(/<script\b[^>]*>/gi) || [];
+ok('exactly two inline <script> blocks (theme boot + app)', scriptTags.length === 2 && scriptTags.every(t => !/\bsrc=/i.test(t)) && (html.match(/<\/script>/gi) || []).length === 2, scriptTags.length + ' tags');
+const headPart = html.slice(0, html.indexOf('<style>'));
+ok('head theme bootstrap applies saved theme before paint', /<script>[\s\S]*localStorage\.getItem\('quiet-notes\.theme'\)[\s\S]*'paper'[\s\S]*'night'[\s\S]*'amber'[\s\S]*setAttribute\('data-theme'[\s\S]*<\/script>/.test(headPart));
+
+/* ============ 1b. theming (palettes, tokens, contrast) ============ */
+console.log('\n[1b] theming');
+const styleStart = html.indexOf('<style>'), styleEnd = html.indexOf('</style>');
+const cssText = html.slice(styleStart, styleEnd);
+
+ok('<html> ships data-theme="paper" default', /<html lang="en" data-theme="paper">/.test(html));
+ok('<meta name="theme-color"> present', /<meta name="theme-color" content="#f5f4f0">/.test(html));
+ok('theme choice is never auto-picked from prefers-color-scheme', !/prefers-color-scheme/.test(html));
+
+function tokenBlock(selRe) {
+  const m = cssText.match(selRe);
+  if (!m) return null;
+  const body = m[1];
+  const out = {};
+  const re = /--([a-z0-9-]+)\s*:\s*([^;}]+)/g;
+  let t;
+  while ((t = re.exec(body))) out[t[1]] = t[2].trim();
+  return out;
+}
+const rootBlock = tokenBlock(/:root\s*\{([\s\S]*?)\n\}/);
+const nightBlock = tokenBlock(/html\[data-theme="night"\]\s*\{([\s\S]*?)\n\}/);
+const amberBlock = tokenBlock(/html\[data-theme="amber"\]\s*\{([\s\S]*?)\n\}/);
+ok(':root palette block found', !!rootBlock && Object.keys(rootBlock).length > 25, rootBlock && Object.keys(rootBlock).length + ' tokens');
+ok('night palette block found', !!nightBlock && Object.keys(nightBlock).length > 25, nightBlock && Object.keys(nightBlock).length + ' tokens');
+ok('amber palette block found', !!amberBlock && Object.keys(amberBlock).length > 25, amberBlock && Object.keys(amberBlock).length + ' tokens');
+
+const FONTS = ['sans', 'serif'];
+const colorTokens = (b) => Object.keys(b).filter(k => !FONTS.includes(k)).sort();
+const rootTokens = colorTokens(rootBlock);
+eq('night overrides the COMPLETE token set (parity)', colorTokens(nightBlock), rootTokens);
+eq('amber overrides the COMPLETE token set (parity)', colorTokens(amberBlock), rootTokens);
+ok('fonts live only on :root', FONTS.every(f => rootBlock[f] && !nightBlock[f] && !amberBlock[f]));
+ok(':root declares color-scheme:light', /color-scheme\s*:\s*light/.test(cssText.slice(0, cssText.indexOf('night'))));
+ok('night declares color-scheme:dark', /color-scheme\s*:\s*dark/.test(cssText.match(/html\[data-theme="night"\]\s*\{([\s\S]*?)\n\}/)[1]));
+ok('amber declares color-scheme:dark', /color-scheme\s*:\s*dark/.test(cssText.match(/html\[data-theme="amber"\]\s*\{([\s\S]*?)\n\}/)[1]));
+
+/* every colour below the palette blocks must be a token reference */
+const amberIdx = cssText.indexOf('html[data-theme="amber"]');
+const componentCss = cssText.slice(cssText.indexOf('\n}', amberIdx) + 2);
+const strayHex = componentCss.match(/#[0-9a-fA-F]{3,8}\b/g) || [];
+const strayRgb = componentCss.match(/\brgba?\(/g) || [];
+ok('no hex literals in component CSS (all via tokens)', strayHex.length === 0, strayHex.slice(0, 5).join(',') || 'none');
+ok('no rgb()/rgba() literals in component CSS', strayRgb.length === 0, strayRgb.slice(0, 5).join(',') || 'none');
+
+/* DOM layer: theme machinery present, stored under its own key */
+const domLayer = html.slice(html.indexOf('/* CORE-END */'));
+ok('THEME_KEY defined apart from the vault key', /const THEME_KEY = 'quiet-notes\.theme'/.test(domLayer) && CORE.STORAGE_KEY !== 'quiet-notes.theme');
+ok('THEMES map lists paper/night/amber', /THEMES = \{[\s\S]*paper:[\s\S]*night:[\s\S]*amber:/.test(domLayer));
+ok('applyTheme sets data-theme + theme-color meta + persists', /function applyTheme[\s\S]*setAttribute\('data-theme'[\s\S]*setAttribute\('content'[\s\S]*localStorage\.setItem\(THEME_KEY/.test(domLayer));
+ok('theme changes are wired to the selects', /THEME_SELECTS\.forEach\(function \(sid\) \{[\s\S]*addEventListener\('change'[\s\S]*applyTheme\(el\.value, true\)/.test(domLayer));
+ok('applyTheme is NOT part of the save pipeline (no markDirty in applyTheme)', !/function applyTheme[\s\S]{0,600}markDirty/.test(domLayer));
+
+for (const [sid, labelRe] of [
+  ['themeSelect', /<label class="set-label" for="themeSelect">Theme<\/label>/],
+  ['themeSelectWelcome', /<label for="themeSelectWelcome">Theme<\/label>/],
+  ['themeSelectLock', /<label for="themeSelectLock">Theme<\/label>/]
+]) {
+  const sel = html.match(new RegExp('<select[^>]*id="' + sid + '"[^>]*>([\\s\\S]*?)</select>'));
+  ok('select #' + sid + ' exists with a label', !!sel && labelRe.test(html));
+  const vals = sel ? (sel[1].match(/value="([a-z]+)"/g) || []).map(v => v.split('"')[1]) : [];
+  eq('#' + sid + ' offers exactly paper/night/amber', vals, ['paper', 'night', 'amber']);
+}
+ok('settings select sits inside the settings dialog', /<dialog id="dlgSettings"[\s\S]*id="themeSelect"[\s\S]*<\/dialog>/.test(html));
+
+/* contrast math over the authored palettes */
+function parseCol(v) {
+  const m = String(v).match(/rgba?\(([^)]+)\)/);
+  if (m) return m[1].split(',').slice(0, 3).map(x => parseFloat(x));
+  const h = String(v).trim().replace('#', '');
+  if (/^[0-9a-fA-F]{6}$/.test(h)) return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  if (/^[0-9a-fA-F]{3}$/.test(h)) return h.split('').map(c => parseInt(c + c, 16));
+  return null;
+}
+function lumOf(css) {
+  const c = parseCol(css); if (!c) return null;
+  const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+}
+function crOf(a, b) {
+  const la = lumOf(a), lb = lumOf(b);
+  if (la === null || lb === null) return 0;
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+const palettes = { paper: rootBlock, night: nightBlock, amber: amberBlock };
+const contrastPairs = [
+  ['ink', 'bg', 7], ['ink', 'panel', 7], ['ink', 'bg2', 7],
+  ['muted', 'panel', 4.5], ['muted', 'bg2', 4.5], ['muted', 'bg', 4.5],
+  ['faint', 'panel', 3],
+  ['accent', 'panel', 4.5], ['accent', 'bg2', 4.5], ['accent', 'accent-soft', 4.5],
+  ['on-accent', 'accent', 4.5], ['on-accent', 'accent-hover', 4.5],
+  ['danger', 'panel', 4.5], ['on-danger', 'danger', 4.5], ['on-danger', 'danger-hover', 4.5],
+  ['warn-ink', 'warn-bg', 4.5], ['ink', 'accent-soft', 7],
+  ['toast-ink', 'toast-bg', 7], ['toast-ink', 'toast-warn', 4.5], ['toast-ink', 'toast-err', 4.5]
+];
+for (const [name, pal] of Object.entries(palettes)) {
+  let worst = { pair: '', v: 99 };
+  const fails = [];
+  for (const [fg, bg, floor] of contrastPairs) {
+    const v = crOf(pal[fg], pal[bg]);
+    if (v < floor) fails.push(fg + '/' + bg + '=' + v.toFixed(2) + '<' + floor);
+    if (v < worst.v) worst = { pair: fg + '/' + bg, v };
+  }
+  ok(name + ' clears all 20 contrast floors', fails.length === 0, fails.length ? fails.join(' ') : 'tightest ' + worst.pair + ' ' + worst.v.toFixed(2) + ':1');
+}
+ok('paper background is light (luminance > 0.5)', lumOf(palettes.paper.bg) > 0.5, lumOf(palettes.paper.bg).toFixed(3));
+ok('night background is dark (luminance < 0.1)', lumOf(palettes.night.bg) < 0.1, lumOf(palettes.night.bg).toFixed(3));
+ok('amber background is dark (luminance < 0.1)', lumOf(palettes.amber.bg) < 0.1, lumOf(palettes.amber.bg).toFixed(3));
+eq('three distinct page backgrounds', new Set([palettes.paper.bg, palettes.night.bg, palettes.amber.bg]).size, 3);
+
+/* blue-light rule: every amber surface and ink has blue strictly below red */
+const WARM_KEYS = ['bg', 'bg2', 'panel', 'line', 'line-strong', 'ink', 'muted', 'faint', 'placeholder', 'accent', 'accent-hover', 'accent-soft', 'on-accent', 'danger', 'danger-hover', 'danger-soft', 'warn-bg', 'warn-ink', 'hover', 'hover-soft', 'toast-bg', 'toast-ink', 'backdrop'];
+const notWarm = WARM_KEYS.filter(k => {
+  const c = parseCol(palettes.amber[k]);
+  return !c || !(c[2] < c[0]);
+});
+ok('amber: blue < red on all ' + WARM_KEYS.length + ' surface/ink tokens', notWarm.length === 0, notWarm.length ? notWarm.join(',') : 'all warm');
+
 
 /* ============ 2. CORE pure helpers ============ */
 console.log('\n[2] CORE helpers');
