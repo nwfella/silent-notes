@@ -9,7 +9,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f5d50'/%3E%3Cpath d='M10 10h12M10 16h12M10 22h7' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <script>
 /* Apply the saved colour theme before first paint. Stored apart from the vault, never encrypted. */
-(function () { try { var t = localStorage.getItem('quiet-notes.theme'); if (t === 'paper' || t === 'night' || t === 'amber') document.documentElement.setAttribute('data-theme', t); } catch (e) {} })();
+(function () { try { var t = localStorage.getItem('quiet-notes.theme'); if (t === 'paper' || t === 'night' || t === 'amber' || t === 'blue') document.documentElement.setAttribute('data-theme', t); } catch (e) {} })();
 </script>
 <style>
 *,*::before,*::after{box-sizing:border-box}
@@ -50,6 +50,18 @@ html[data-theme="amber"]{
   --hover:#2a1f0f; --hover-soft:#231a0c; --focus-ring:rgba(240,169,58,.30);
   --backdrop:rgba(10,6,2,.62); --shadow:rgba(0,0,0,.55); --card-shadow:rgba(0,0,0,.42);
   --toast-bg:#2b1f0e; --toast-ink:#f6e9cf; --toast-warn:#6d4a15; --toast-err:#8e2e24;
+}
+html[data-theme="blue"]{
+  color-scheme:dark;
+  /* blue tao: deep blue surfaces with a sky-blue accent; every surface has blue above red */
+  --bg:#07172b; --bg2:#0a1f38; --panel:#0d2747; --line:#1d3f66; --line-strong:#2c5585;
+  --ink:#e6f0fb; --muted:#9db9d9; --faint:#7fa0c6; --placeholder:#5f83ac;
+  --accent:#67c6ff; --accent-hover:#8ad4ff; --on-accent:#04182b; --accent-soft:#123a61;
+  --danger:#ff8f8f; --danger-hover:#ffaaaa; --on-danger:#2b0808; --danger-soft:#42191c;
+  --warn-bg:#3a2e12; --warn-ink:#f4d27a;
+  --hover:#0f2f52; --hover-soft:#0c2845; --focus-ring:rgba(103,198,255,.32);
+  --backdrop:rgba(2,8,16,.60); --shadow:rgba(0,0,0,.55); --card-shadow:rgba(0,0,0,.42);
+  --toast-bg:#123350; --toast-ink:#eaf4ff; --toast-warn:#6d4a15; --toast-err:#8e2e24;
 }
 
 html,body{height:100%}
@@ -231,7 +243,8 @@ button,input,select,textarea{font:inherit;color:inherit}
         <select class="select" id="themeSelectWelcome">
           <option value="paper">Light</option>
           <option value="night">Dark</option>
-          <option value="amber">Low blue light</option>
+          <option value="amber">Schlibskhuns Honey</option>
+          <option value="blue">Blue Tao</option>
         </select>
       </p>
     </div>
@@ -255,7 +268,8 @@ button,input,select,textarea{font:inherit;color:inherit}
         <select class="select" id="themeSelectLock">
           <option value="paper">Light</option>
           <option value="night">Dark</option>
-          <option value="amber">Low blue light</option>
+          <option value="amber">Schlibskhuns Honey</option>
+          <option value="blue">Blue Tao</option>
         </select>
       </p>
     </div>
@@ -303,11 +317,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 <dialog id="dlgSettings" class="dlg">
   <div class="dlg-head"><h2>Settings</h2><button type="button" class="icon-btn" id="btnCloseSettings" aria-label="Close settings">✕</button></div>
   <div class="set-row">
-    <div class="set-text"><label class="set-label" for="themeSelect">Theme</label><div class="set-sub">Low blue light uses a warm amber palette — easier on the eyes at night.</div></div>
+    <div class="set-text"><label class="set-label" for="themeSelect">Theme</label><div class="set-sub">Schlibskhuns Honey is a warm amber palette that's easier on the eyes at night. Blue Tao is a deep blue alternative.</div></div>
     <select class="select" id="themeSelect" aria-label="Theme">
       <option value="paper">Light</option>
       <option value="night">Dark</option>
-      <option value="amber">Low blue light</option>
+      <option value="amber">Schlibskhuns Honey</option>
+      <option value="blue">Blue Tao</option>
     </select>
   </div>
   <div class="set-row">
@@ -681,7 +696,8 @@ const CORE = (function () {
   const THEMES = {
     paper: { name: 'Light', meta: '#f5f4f0' },
     night: { name: 'Dark', meta: '#0e1116' },
-    amber: { name: 'Low blue light', meta: '#120d06' }
+    amber: { name: 'Schlibskhuns Honey', meta: '#120d06' },
+    blue: { name: 'Blue Tao', meta: '#07172b' }
   };
   const THEME_SELECTS = ['themeSelect', 'themeSelectWelcome', 'themeSelectLock'];
 

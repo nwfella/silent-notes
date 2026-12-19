@@ -169,6 +169,7 @@ const FIX_PASS = 'backup-fixture-pass';
     ok('encrypted form hidden on welcome', await ev('return document.getElementById("welcomeEnc").hidden === true && document.getElementById("formWelcomeEnc").getBoundingClientRect().height === 0;'));
     ok('default theme is paper with no stored override', await ev('return window.__notes.theme().attr === "paper" && window.__notes.theme().stored === null;'));
     ok('welcome theme picker is present, labelled and visible', await ev('const s=document.getElementById("themeSelectWelcome"); const l=document.querySelector(\'label[for="themeSelectWelcome"]\'); return !!s && !!l && s.value === "paper" && s.getBoundingClientRect().height > 15;'));
+    ok('display names shown: Schlibskhuns Honey (amber) + Blue Tao (blue) in all three pickers', await ev('return ["themeSelect","themeSelectWelcome","themeSelectLock"].every(id => { const s = document.getElementById(id); const a = s.querySelector(\'option[value="amber"]\'), b = s.querySelector(\'option[value="blue"]\'); return a && b && a.textContent === "Schlibskhuns Honey" && b.textContent === "Blue Tao"; });'));
 
     /* ================= B. plain mode ================= */
     console.log('\n[B] plain mode');
@@ -375,7 +376,8 @@ const FIX_PASS = 'backup-fixture-pass';
     const EXPECT_THEME = {
       paper: { scheme: 'light', meta: '#f5f4f0', dark: false },
       night: { scheme: 'dark', meta: '#0e1116', dark: true },
-      amber: { scheme: 'dark', meta: '#120d06', dark: true }
+      amber: { scheme: 'dark', meta: '#120d06', dark: true },
+      blue: { scheme: 'dark', meta: '#07172b', dark: true }
     };
     const THEME_PAIRS = [
       ['ink', 'bg', 7], ['ink', 'panel', 7], ['muted', 'panel', 4.5], ['muted', 'bg2', 4.5], ['faint', 'panel', 3],
@@ -386,7 +388,7 @@ const FIX_PASS = 'backup-fixture-pass';
     const themeBefore = { raw: await raw(), dom: await dom(), count: (await state()).noteCount };
     await openSettings();
     const seenBgs = [];
-    for (const t of ['paper', 'night', 'amber']) {
+    for (const t of ['paper', 'night', 'amber', 'blue']) {
       await type('#themeSelect', t);
       await new Promise(r => setTimeout(r, 260)); /* let the 150ms button colour transitions settle */
       const p = await themeProbe();
@@ -419,9 +421,16 @@ const FIX_PASS = 'backup-fixture-pass';
         const a = parseColor(p.bodyBg), b = parseColor(p.sideBg), c2 = parseColor(p.bodyInk);
         ok('amber: rendered page, sidebar and text are warm', !!(a && b && c2) && a[2] < a[0] && b[2] < b[0] && c2[2] < c2[0], p.bodyBg + ' / ' + p.sideBg + ' / ' + p.bodyInk);
       }
+      if (t === 'blue') {
+        const coolKeys = ['bg', 'bg2', 'panel', 'line', 'ink', 'muted', 'faint', 'accent', 'accent-soft', 'toast-bg'];
+        const warmish = coolKeys.filter(k => { const c = parseColor(p.toks[k]); return !c || !(c[2] > c[0]); });
+        ok('blue: blue > red on all ' + coolKeys.length + ' key rendered tokens', warmish.length === 0, warmish.join(',') || 'all blue-dominant');
+        const a = parseColor(p.bodyBg), b = parseColor(p.sideBg), c2 = parseColor(p.toks.accent);
+        ok('blue: rendered page, sidebar and accent are blue-dominant', !!(a && b && c2) && a[2] > a[0] && b[2] > b[0] && c2[2] > c2[0], p.bodyBg + ' / ' + p.sideBg + ' / ' + p.toks.accent);
+      }
       seenBgs.push(String(p.bodyBg));
     }
-    eq('three themes paint three distinct page backgrounds', new Set(seenBgs).size, 3);
+    eq('four themes paint four distinct page backgrounds', new Set(seenBgs).size, 4);
     ok('theme switching never rewrote the vault', (await raw()) === themeBefore.raw);
     eq('theme switching did not re-encrypt (same IV)', JSON.parse(await raw()).iv, JSON.parse(themeBefore.raw).iv);
     d = await dom();

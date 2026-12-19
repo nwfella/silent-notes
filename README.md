@@ -13,16 +13,17 @@ A super clean, single-file note-taking webapp. Everything is stored in your brow
 - Switch between the two at any time in Settings (with your passphrase), including changing the passphrase.
 - Lock button + automatic lock after idle (5 min / 15 min / never). Closing the tab always locks.
 - Export an encrypted (or plain, if that's your mode) backup file and import it on the same or another device.
-- **Three colour themes**: Light (default), Dark, and Low blue light (warm amber, blue channel kept below red on every surface and ink). Pick it in Settings, or on the welcome / lock screen.
+- **Four colour themes**: Light (default), Dark, **Schlibskhuns Honey** (warm amber, blue channel kept below red on every surface and ink), and **Blue Tao** (deep blue surfaces with a sky-blue accent). Pick it in Settings, or on the welcome / lock screen.
 - Responsive: sidebar + editor on desktop, list → note → back on phones.
 
 ## Colour themes
 
-| Theme | `data-theme` | Look |
+| Theme (display name) | `data-theme` | Look |
 |---|---|---|
 | Light | `paper` | Warm paper white, deep green accent (default) |
 | Dark | `night` | Near-black slate, mint accent |
-| Low blue light | `amber` | Dark amber/brown, all tokens satisfy blue < red |
+| Schlibskhuns Honey | `amber` | Dark amber/brown, low blue light — every surface and ink satisfies blue < red |
+| Blue Tao | `blue` | Deep blue surfaces, sky-blue accent — key surfaces satisfy blue > red |
 
 Every colour in the app is a CSS custom property; each theme overrides the complete token set and declares its own `color-scheme`, so native controls (inputs, selects, scrollbars) follow. The choice is stored under its own key (`quiet-notes.theme`), **separate from the vault** — changing theme never rewrites, re-encrypts, or touches your notes, and the theme still applies on the lock screen. A tiny script in `<head>` applies the saved theme before first paint; the `<meta name="theme-color">` follows the palette. An unknown stored value silently falls back to Light.
 
@@ -83,8 +84,8 @@ Good to know:
 
 ```
 index.html            the whole app (zero dependencies, no build step)
-scripts/verify_app.js      tier 1: static checks, theme palettes/contrast + CORE crypto/helpers in Node (149 assertions)
-scripts/browser_check.js   tier 2: headless Chrome over CDP — full journeys + computed-style theme gates (218 assertions)
+scripts/verify_app.js      tier 1: static checks, theme palettes/contrast + CORE crypto/helpers in Node (162 assertions)
+scripts/browser_check.js   tier 2: headless Chrome over CDP — full journeys + computed-style theme gates (236 assertions)
 scripts/cdp.js             tiny CDP driver (no npm deps)
 scripts/shots.js           dev helper: capture each screen and theme to PNG
 ```
@@ -95,7 +96,7 @@ node scripts/browser_check.js    # real browser: welcome, notes, encryption, the
 node scripts/browser_check.js --url=https://nwfella.github.io/quiet-notes/   # gate the live deploy
 ```
 
-The browser gate independently re-implements PBKDF2 + AES-GCM in Node: it decrypts what the page wrote to storage, exports, and imports a backup built by the gate's own encryptor (not the app's). For themes it reads **computed** colours in every theme (page, sidebar, primary button, mode chip, selected note), asserts the contrast floors per theme, checks the amber theme's blue < red on rendered surfaces, verifies theme state persists across reload, falls back on bogus stored values, and never touches the vault bytes.
+The browser gate independently re-implements PBKDF2 + AES-GCM in Node: it decrypts what the page wrote to storage, exports, and imports a backup built by the gate's own encryptor (not the app's). For themes it reads **computed** colours in every theme (page, sidebar, primary button, mode chip, selected note), asserts the contrast floors per theme, checks Schlibskhuns Honey's blue < red and Blue Tao's blue > red on rendered surfaces, verifies the display names in all three pickers, verifies theme state persists across reload, falls back on bogus stored values, and never touches the vault bytes. Theme **display names** (`Schlibskhuns Honey`, `Blue Tao`) live in the option labels and the `THEMES` map; the stable ids (`amber`, `blue`) stay in `data-theme` and storage.
 
 ## License
 

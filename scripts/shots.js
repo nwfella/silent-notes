@@ -25,6 +25,8 @@ const url = 'file:///' + path.resolve(__dirname, '..', 'index.html').replace(/\\
     await shot('01b-welcome-night');
     await type('#themeSelectWelcome', 'amber');
     await shot('01c-welcome-amber');
+    await type('#themeSelectWelcome', 'blue');
+    await shot('01d-welcome-blue');
     await type('#themeSelectWelcome', 'paper');
     await ev('document.getElementById("choiceEnc").click(); return true;');
     await shot('02-welcome-enc');
@@ -53,6 +55,10 @@ const url = 'file:///' + path.resolve(__dirname, '..', 'index.html').replace(/\\
     await shot('03c-workspace-amber');
     await ev('document.getElementById("btnSettings").click(); return true;');
     await shot('03d-settings-amber');
+    await type('#themeSelect', 'blue');
+    await ev('document.getElementById("btnCloseSettings").click(); return true;');
+    await shot('03e-workspace-blue');
+    await ev('document.getElementById("btnSettings").click(); return true;');
     await type('#themeSelect', 'paper');
     await ev('document.getElementById("btnCloseSettings").click(); document.getElementById("btnSettings").click(); return true;');
     await shot('04-settings-plain');
