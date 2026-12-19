@@ -85,9 +85,17 @@ Worth knowing:
 - **Other browsers:** Samsung Internet → ⋮ → *Add page to* → *Home screen* (also installs it). Firefox for Android → ⋮ → *Install* (or *Add to home screen*, which makes a plain shortcut).
 - **No Android?** On iPhone/iPad, Safari → Share → *Add to Home Screen* — it opens in Safari and shares Safari's storage the same way.
 
+If Chrome shows **"This app cannot be installed"** next to Install:
+
+1. **Reload the page first.** If the tab has been open since before install support was added, Chrome is looking at the old copy. Pull down to refresh (or ⋮ → Reload) and check again. The site passes Chrome's own installability check (`Page.getInstallabilityErrors` is empty; manifest parsed with no errors, worker active).
+2. **Be in a real Chrome tab, not an in-app browser.** Links opened from Gmail, WhatsApp, Telegram, the Google app, etc. run in a *Custom Tab*, where installing is disabled with exactly this message. If the address bar doesn't show your usual Chrome UI, tap ⋮ → *Open in Chrome*, or just type the URL into Chrome.
+3. **Not in Incognito** — private tabs can't install anything.
+4. **Give it a second after loading** — the service worker registers as soon as the page's script runs (no load wait), then Chrome accepts the install.
+5. **Still refused?** Delete the "Create shortcut" icon and retry; update Chrome from the Play Store; on a managed/work profile installation can be blocked by device policy. In that case "Create shortcut" is still a fine fallback: it opens in Chrome with the address bar, and once the service worker has cached the page it opens offline too.
+
 ### B. Plain shortcut (no install)
 
-Chrome's ⋮ → **Add to Home screen** on a copy that isn't installable (for example your own hosted fork without `manifest.webmanifest`) creates an icon that opens in Chrome with the address bar visible and needs a connection. Fine as a launcher bookmark; option A is the real app-icon experience. A `file://` copy on the phone can't be pinned from Chrome — host it, or just open the file from your Files app.
+Chrome's ⋮ → **Add to Home screen** on a copy that isn't installable (for example your own hosted fork without `manifest.webmanifest`) creates an icon that opens in Chrome with the address bar visible. Fine as a launcher bookmark; option A is the real app-icon experience (and on the hosted app the shortcut still opens offline once the page has been cached). A `file://` copy on the phone can't be pinned from Chrome — host it, or just open the file from your Files app.
 
 ### What makes option A work
 

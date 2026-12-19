@@ -238,7 +238,7 @@ ok('sw.js only handles same-origin GETs', /req\.method !== 'GET'/.test(swSrc) &&
 ok('sw.js contains no hard-coded offsite origin', !/https?:\/\//.test(swSrc));
 
 ok('index registers sw.js only over http(s) when serviceWorker exists', /'serviceWorker' in navigator && \(location\.protocol === 'https:' \|\| location\.protocol === 'http:'\)/.test(html) && /navigator\.serviceWorker\.register\('sw\.js'\)/.test(html));
-ok('sw registration is deferred to load and swallows failure', /addEventListener\('load', function \(\) \{\s*navigator\.serviceWorker\.register\('sw\.js'\)\.catch\(/.test(html));
+ok('sw registers immediately at boot (no load listener) and swallows failure', /try \{ navigator\.serviceWorker\.register\('sw\.js'\)\.catch\(function \(\) \{[\s\S]*?\}\); \} catch \(e\) \{\}/.test(html) && !/addEventListener\('load', function \(\) \{\s*navigator\.serviceWorker/.test(html));
 ok('sw registration lives in the DOM layer (after CORE-END)', html.indexOf("serviceWorker.register('sw.js')") > ce);
 ok('index references no icon/sw paths besides the manifest link', !/icon-192|icon-512|icon-maskable/.test(html) && !/sw\.js/.test(html.replace(/register\('sw\.js'\)/g, '')));
 

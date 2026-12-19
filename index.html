@@ -1493,9 +1493,8 @@ const CORE = (function () {
      and the service worker caches the page so the icon opens offline. Neither is needed for the
      local single file: over file:// nothing here runs. */
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
-    window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () { /* offline/install still fine without it */ });
-    });
+    /* register immediately (no load wait) so the worker is active as early as possible for install */
+    try { navigator.serviceWorker.register('sw.js').catch(function () { /* offline/install still fine without it */ }); } catch (e) {}
   }
 
   /* ================= go ================= */
