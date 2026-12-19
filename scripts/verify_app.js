@@ -44,13 +44,17 @@ for (const [name, re] of banned) ok('core has no ' + name, !re.test(coreStripped
 
 ok('no <script src>', !/<script\s[^>]*src=/i.test(html));
 const links = html.match(/<link\b[^>]*>/gi) || [];
-ok('single <link> (favicon) only', links.length === 1 && /rel="icon"/.test(links[0]) && /href="data:/.test(links[0]), links.length + ' link tags');
+ok('single <link> in the markup (data: favicon only — the manifest is attached at runtime on http(s))', links.length === 1 && /rel="icon"/.test(links[0]) && /href="data:/.test(links[0]), links.length + ' link tags');
+ok('head script attaches <link rel=manifest> only when served over http(s)', /location\.protocol !== 'https:' && location\.protocol !== 'http:'[\s\S]*createElement\('link'\)[\s\S]*rel = 'manifest'[\s\S]*manifest\.webmanifest/.test(html.slice(0, html.indexOf('<style>'))));
 ok('no external stylesheets', !/rel="stylesheet"/i.test(html));
 const urls = (html.match(/https?:\/\/[^\s"'<>\\]+/g) || []).filter(u => !/^http:\/\/www\.w3\.org\/2000\/svg$/.test(u));
 eq('no offsite URLs (only SVG xmlns)', JSON.stringify(urls), '[]');
 ok('no fetch( anywhere', !/\bfetch\s*\(/.test(html));
 ok('no XMLHttpRequest anywhere', !/\bXMLHttpRequest\b/.test(html));
 ok('CSP meta with default-src none', /<meta http-equiv="Content-Security-Policy" content="[^"]*default-src 'none'[^"]*script-src 'unsafe-inline'/.test(html));
+ok('CSP allows manifest-src self + worker-src self (needed for install/SW)', /<meta http-equiv="Content-Security-Policy" content="[^"]*manifest-src 'self'[^"]*worker-src 'self'/.test(html));
+ok('CSP still blocks connections (no connect-src / fetch-src relaxation)', !/connect-src/.test(html) && /default-src 'none'/.test(html));
+ok('no <iframe>, <object>, <embed>', !/<(iframe|object|embed)\b/i.test(html));
 ok('[hidden] display none !important', /\[hidden\]\{display:none!important\}/.test(html));
 ok('test hook exposed on window', /window\.__notes\s*=/.test(html));
 ok('boot() called at end', /boot\(\);\s*\}\)\(\);/.test(html));
@@ -202,6 +206,41 @@ const notCool = COOL_KEYS.filter(k => {
 });
 ok('blue: blue > red on all ' + COOL_KEYS.length + ' key surface/ink tokens', notCool.length === 0, notCool.length ? notCool.join(',') : 'all cool');
 
+
+/* ============ 1c. installable app: manifest + icons + service worker ============ */
+console.log('\n[1c] installable app');
+const rdFile = (f) => { try { return fs.readFileSync(path.join(ROOT, f)); } catch (e) { return null; } };
+const manifestBuf = rdFile('manifest.webmanifest');
+ok('manifest.webmanifest exists', !!manifestBuf);
+let manifest = null;
+try { manifest = JSON.parse(manifestBuf.toString('utf8')); } catch (e) { manifest = null; }
+ok('manifest parses as a JSON object', !!manifest && typeof manifest === 'object' && !Array.isArray(manifest));
+eq('manifest name / short_name', [manifest && manifest.name, manifest && manifest.short_name], ['Quiet Notes', 'Quiet Notes']);
+ok('manifest description present', !!(manifest && manifest.description && manifest.description.length > 30));
+eq('manifest display standalone, start_url, scope and id at ./', [manifest && manifest.display, manifest && manifest.start_url, manifest && manifest.scope, manifest && manifest.id], ['standalone', './', './', './']);
+ok('manifest theme_color + background_color are hex', !!(manifest && /^#[0-9a-f]{6}$/i.test(manifest.theme_color) && /^#[0-9a-f]{6}$/i.test(manifest.background_color)));
+const mIcons = (manifest && Array.isArray(manifest.icons)) ? manifest.icons : [];
+ok('icons: 192 any + 512 any + 512 maskable', ['192x192|any', '512x512|any', '512x512|maskable'].every(w => mIcons.some(i => i.sizes === w.split('|')[0] && i.purpose === w.split('|')[1])));
+for (const ic of mIcons) {
+  const buf = rdFile(String(ic.src));
+  const isPng = !!buf && buf.length > 24 && buf.slice(0, 8).toString('hex') === '89504e470d0a1a0a';
+  const w = isPng ? buf.readUInt32BE(16) : 0, h = isPng ? buf.readUInt32BE(20) : 0;
+  ok('icon ' + ic.src + ' is a real PNG of ' + ic.sizes, isPng && (w + 'x' + h) === ic.sizes && ic.type === 'image/png' && buf.length > 500, w + 'x' + h + ', ' + (buf ? buf.length : 0) + ' B');
+}
+ok('all manifest icon srcs are local relative paths', mIcons.length > 0 && mIcons.every(i => /^[a-z0-9.-]+\.png$/i.test(i.src)));
+
+const swSrc = (rdFile('sw.js') || '').toString('utf8');
+ok('sw.js exists', swSrc.length > 200);
+ok('sw.js precaches ./ and ./index.html via addAll(ASSETS)', /'\.\/'/.test(swSrc) && /'\.\/index\.html'/.test(swSrc) && /c\.addAll\(ASSETS\)/.test(swSrc));
+ok('sw.js handles install / activate / fetch', /addEventListener\('install'/.test(swSrc) && /addEventListener\('activate'/.test(swSrc) && /addEventListener\('fetch'/.test(swSrc));
+ok('sw.js is network-first for navigations, falling back to cached index.html', /req\.mode === 'navigate'/.test(swSrc) && /fetch\(req\)[\s\S]*?\.catch\(\(\) => caches\.match\(req\)\.then\(\(r\) => r \|\| caches\.match\('\.\/index\.html'\)\)\)/.test(swSrc));
+ok('sw.js only handles same-origin GETs', /req\.method !== 'GET'/.test(swSrc) && /url\.origin !== self\.location\.origin/.test(swSrc));
+ok('sw.js contains no hard-coded offsite origin', !/https?:\/\//.test(swSrc));
+
+ok('index registers sw.js only over http(s) when serviceWorker exists', /'serviceWorker' in navigator && \(location\.protocol === 'https:' \|\| location\.protocol === 'http:'\)/.test(html) && /navigator\.serviceWorker\.register\('sw\.js'\)/.test(html));
+ok('sw registration is deferred to load and swallows failure', /addEventListener\('load', function \(\) \{\s*navigator\.serviceWorker\.register\('sw\.js'\)\.catch\(/.test(html));
+ok('sw registration lives in the DOM layer (after CORE-END)', html.indexOf("serviceWorker.register('sw.js')") > ce);
+ok('index references no icon/sw paths besides the manifest link', !/icon-192|icon-512|icon-maskable/.test(html) && !/sw\.js/.test(html.replace(/register\('sw\.js'\)/g, '')));
 
 /* ============ 2. CORE pure helpers ============ */
 console.log('\n[2] CORE helpers');

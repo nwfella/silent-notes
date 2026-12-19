@@ -1,0 +1,16 @@
+{
+  "name": "Quiet Notes",
+  "short_name": "Quiet Notes",
+  "description": "A super clean, single-file note-taking webapp. Notes stay in your browser, optionally encrypted with a passphrase you choose. No account, no server, works offline.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f4f0",
+  "theme_color": "#2f5d50",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

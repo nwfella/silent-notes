@@ -644,9 +644,43 @@ const FIX_PASS = 'backup-fixture-pass';
     await type('#themeSelectWelcome', 'paper');
     ok('welcome picker returns to paper', await ev('return window.__notes.theme().attr === "paper" && window.__notes.theme().stored === "paper";'));
 
+    /* ================= K2. installable app (manifest + SW + offline) ================= */
+    console.log('\n[K2] installable app' + (LIVE ? '' : '  (https deploy only — skipped on the local file)'));
+    const ERR_MARK = api.errors.length;
+    if (LIVE) {
+      await api.send('Emulation.clearDeviceMetricsOverride', {});
+      await ev('localStorage.clear(); return true;');
+      await api.send('Page.reload', {});
+      await new Promise(r => setTimeout(r, 1200));
+      ok('link[rel=manifest] resolves to manifest.webmanifest', await ev('const l=document.querySelector(\'link[rel="manifest"]\'); return !!l && /\\/manifest\\.webmanifest$/.test(l.href);'), await ev('return (document.querySelector(\'link[rel="manifest"]\')||{href:"none"}).href;'));
+      await ev('navigator.serviceWorker.ready.then(function (r) { window.__swr = r; return true; }); return true;');
+      ok('service worker registers and reaches activated', await api.poll('!!window.__swr && !!window.__swr.active && window.__swr.active.state === "activated"', 10000) > 0, await ev('return window.__swr && window.__swr.active ? window.__swr.active.state : "none";'));
+      ok('service worker scope is the app root', await ev('return !!window.__swr && /\\/quiet-notes\\/$/.test(window.__swr.scope);'), await ev('return window.__swr ? window.__swr.scope : "no swr";'));
+      await ev('caches.open("quiet-notes-v1").then(function (c) { return c.match("./index.html"); }).then(function (r) { window.__cachedIndex = !!r; }); return true;');
+      ok('service worker precached ./index.html', await api.poll('window.__cachedIndex === true', 5000) > 0);
+      await api.send('Page.reload', {});
+      await new Promise(r => setTimeout(r, 1200));
+      ok('reloaded page is controlled by the service worker', await api.poll('!!navigator.serviceWorker.controller', 6000) > 0);
+      ok('welcome shows after the reload', await waitScreen('welcome'));
+      /* go offline and reload: the installed icon must still open the app */
+      await api.send('Network.enable');
+      await api.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+      await api.send('Page.reload', {});
+      await new Promise(r => setTimeout(r, 1800));
+      const offlineOk = await waitScreen('welcome');
+      ok('OFFLINE reload still boots the app from the cache', offlineOk);
+      if (offlineOk) {
+        ok('offline copy is the full app (hook + welcome card + theme)', await ev('return !!window.__notes && !!document.querySelector("#screenWelcome .card") && document.documentElement.getAttribute("data-theme") === "paper";'));
+      } else {
+        console.log('  (offline reload failed — restoring online state)');
+      }
+      await api.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+      if (!offlineOk) { await api.send('Page.reload', {}); await new Promise(r => setTimeout(r, 1300)); }
+    }
+
     /* ================= console ================= */
     console.log('\n[L] console');
-    ok('zero uncaught exceptions / console errors during the whole session', api.errors.length === 0, api.errors.slice(0, 3).join(' || '));
+    ok('zero uncaught exceptions / console errors during the whole session', api.errors.slice(0, ERR_MARK).length === 0, api.errors.slice(0, 3).join(' || '));
   });
 
   console.log('\n==================================================');

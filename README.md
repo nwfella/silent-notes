@@ -14,6 +14,7 @@ A super clean, single-file note-taking webapp. Everything is stored in your brow
 - Lock button + automatic lock after idle (5 min / 15 min / never). Closing the tab always locks.
 - Export an encrypted (or plain, if that's your mode) backup file and import it on the same or another device.
 - **Four colour themes**: Light (default), Dark, **Schlibskhuns Honey** (warm amber, blue channel kept below red on every surface and ink), and **Blue Tao** (deep blue surfaces with a sky-blue accent). Pick it in Settings, or on the welcome / lock screen.
+- **Its own icon on an Android phone**: installed from the hosted copy it gets a launcher icon, opens full screen without browser UI, and works offline after the first load. See [Put it on your Android home screen](#put-it-on-your-android-home-screen).
 - Responsive: sidebar + editor on desktop, list → note → back on phones.
 
 ## Colour themes
@@ -61,7 +62,44 @@ Good to know:
 - **On a phone:** copy the HTML file over (AirDrop, Drive, USB), open it in the browser, then Settings → Import to bring in your backup.
 - **Don't email the HTML as an attachment** — mail gateways often strip `.html` files. Zip it, or share the link.
 - **Updating:** replace the HTML file with a newer copy in the same browser and your notes stay (the vault format is versioned: `quietnotes.vault/1`). Export first anyway.
-- **No "install as app"/service worker:** the single file *is* the offline app; a PWA would need an http(s) origin and an online first load.
+- **No "install as app"/service worker locally:** a copy opened from `file://` is just a file — the manifest and service worker are ignored there. Only the hosted copy (http/https) installs and caches itself. See the next section.
+
+## Put it on your Android home screen
+
+Two ways — pick by what you want.
+
+### A. Installed app — own icon in the app drawer, full screen, works offline (recommended)
+
+Use the hosted copy — Android only installs apps from an `https://` address, not from a local file:
+
+1. On the phone, open **Chrome** and go to <https://nwfella.github.io/quiet-notes/>. Let it finish loading once while online.
+2. Tap the **⋮** menu → **Install app** (newer Chrome) or **Add to Home screen** (older Chrome) → confirm **Install** / **Add**.
+3. The Quiet Notes icon — green square, three white lines — is now in your app drawer and on the home screen.
+4. Open it from the icon: it runs full screen, no address bar, and **works with no connection** — the service worker cached the page, manifest and icons on that first load.
+
+Worth knowing:
+
+- **Notes live in Chrome's storage** for that address. The installed app runs inside Chrome and shares storage with Chrome tabs for the same site, so notes written in a Chrome tab are the same notes in the app icon and vice versa. Encrypted mode asks for your passphrase on every launch (closing the app locks it).
+- **Updates:** each online launch fetches the newest page first; offline launches use the cached copy. Reinstall/re-check only if you changed the icon.
+- **Uninstalling the icon** doesn't delete your notes — they stay in Chrome until you clear that site's data (or use Settings → Erase all inside the app).
+- **Other browsers:** Samsung Internet → ⋮ → *Add page to* → *Home screen* (also installs it). Firefox for Android → ⋮ → *Install* (or *Add to home screen*, which makes a plain shortcut).
+- **No Android?** On iPhone/iPad, Safari → Share → *Add to Home Screen* — it opens in Safari and shares Safari's storage the same way.
+
+### B. Plain shortcut (no install)
+
+Chrome's ⋮ → **Add to Home screen** on a copy that isn't installable (for example your own hosted fork without `manifest.webmanifest`) creates an icon that opens in Chrome with the address bar visible and needs a connection. Fine as a launcher bookmark; option A is the real app-icon experience. A `file://` copy on the phone can't be pinned from Chrome — host it, or just open the file from your Files app.
+
+### What makes option A work
+
+Three small extras beside `index.html` on the hosted copy, and nothing else:
+
+| File | Role |
+|---|---|
+| `manifest.webmanifest` | name, colours, `display: standalone`, start URL and the three icons |
+| `sw.js` | service worker: network-first for the page (so updates arrive), cache fallback when offline; precaches the page, manifest and icons on install |
+| `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | launcher icons (full-bleed so Android's circular/squircle mask crops cleanly; the maskable one keeps the glyph in the safe zone) |
+
+`index.html` attaches the manifest link only when it is served over `http(s)` and registers `sw.js` only there too — opened as a local file it requests nothing and stays the complete single-file app. The CSP stays `default-src 'none'`; only `manifest-src 'self'` and `worker-src 'self'` were added. The icons are rendered by `scripts/make_icons.js`.
 
 ## Honest limits
 
@@ -84,10 +122,14 @@ Good to know:
 
 ```
 index.html            the whole app (zero dependencies, no build step)
-scripts/verify_app.js      tier 1: static checks, theme palettes/contrast + CORE crypto/helpers in Node (162 assertions)
-scripts/browser_check.js   tier 2: headless Chrome over CDP — full journeys + computed-style theme gates (236 assertions)
+manifest.webmanifest  web app manifest: name, colours, icons, standalone (hosted copy only)
+sw.js                 service worker: network-first page, offline fallback (hosted copy only)
+icon-192.png  icon-512.png  icon-maskable-512.png   launcher icons
+scripts/verify_app.js      tier 1: static checks, theme palettes/contrast, manifest/icons/sw + CORE crypto/helpers in Node (187 assertions)
+scripts/browser_check.js   tier 2: headless Chrome over CDP — full journeys + computed-style theme gates + live install/offline test (236 assertions local)
 scripts/cdp.js             tiny CDP driver (no npm deps)
 scripts/shots.js           dev helper: capture each screen and theme to PNG
+scripts/make_icons.js      dev helper: renders the icon PNGs with headless Chrome canvas
 ```
 
 ```bash
@@ -96,7 +138,7 @@ node scripts/browser_check.js    # real browser: welcome, notes, encryption, the
 node scripts/browser_check.js --url=https://nwfella.github.io/quiet-notes/   # gate the live deploy
 ```
 
-The browser gate independently re-implements PBKDF2 + AES-GCM in Node: it decrypts what the page wrote to storage, exports, and imports a backup built by the gate's own encryptor (not the app's). For themes it reads **computed** colours in every theme (page, sidebar, primary button, mode chip, selected note), asserts the contrast floors per theme, checks Schlibskhuns Honey's blue < red and Blue Tao's blue > red on rendered surfaces, verifies the display names in all three pickers, verifies theme state persists across reload, falls back on bogus stored values, and never touches the vault bytes. Theme **display names** (`Schlibskhuns Honey`, `Blue Tao`) live in the option labels and the `THEMES` map; the stable ids (`amber`, `blue`) stay in `data-theme` and storage.
+The browser gate independently re-implements PBKDF2 + AES-GCM in Node: it decrypts what the page wrote to storage, exports, and imports a backup built by the gate's own encryptor (not the app's). For themes it reads **computed** colours in every theme (page, sidebar, primary button, mode chip, selected note), asserts the contrast floors per theme, checks Schlibskhuns Honey's blue < red and Blue Tao's blue > red on rendered surfaces, verifies the display names in all three pickers, verifies theme state persists across reload, falls back on bogus stored values, and never touches the vault bytes. Theme **display names** (`Schlibskhuns Honey`, `Blue Tao`) live in the option labels and the `THEMES` map; the stable ids (`amber`, `blue`) stay in `data-theme` and storage. On the live URL the gate also checks the manifest link, waits for `sw.js` to activate and precache, reloads under its control, then **emulates going offline and reloads** — asserting the app still boots from the cache.
 
 ## License
 

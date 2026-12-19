@@ -7,7 +7,8 @@
     "verify": "node scripts/verify_app.js",
     "verify:browser": "node scripts/browser_check.js",
     "verify:all": "node scripts/verify_app.js && node scripts/browser_check.js",
-    "shots": "node scripts/shots.js"
+    "shots": "node scripts/shots.js",
+    "icons": "node scripts/make_icons.js"
   },
   "license": "MIT"
 }
