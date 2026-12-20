@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Tier-2 browser gate for Quiet Notes (single-file HTML, file:// origin).
+/* Tier-2 browser gate for Silent Notes (single-file HTML, file:// origin).
    Drives real Chrome over CDP: first-run welcome, plain mode, note CRUD, search,
    enable encryption migration, lock / wrong passphrase, independent Node-side
    decrypt of what the page stored, change passphrase, idle auto-lock, export
@@ -21,7 +21,7 @@ const GATING_LIVE = !!RAW_URL;
 console.log('GATING ' + (GATING_LIVE ? 'LIVE' : 'LOCAL') + ': ' + URL_);
 const LIVE = GATING_LIVE && /^https?:/.test(URL_);
 
-const SCRATCH = fs.mkdtempSync(path.join(os.tmpdir(), 'quiet-notes-gate-'));
+const SCRATCH = fs.mkdtempSync(path.join(os.tmpdir(), 'silent-notes-gate-'));
 const DL_DIR = path.join(SCRATCH, 'downloads');
 fs.mkdirSync(DL_DIR);
 
@@ -160,7 +160,8 @@ const FIX_PASS = 'backup-fixture-pass';
     /* ================= A. boot / welcome ================= */
     console.log('\n[A] boot + welcome');
     ok('single launch attempt (no hidden driver retry)', api.attempt === 1, 'attempt=' + api.attempt);
-    eq('document.title', await ev('return document.title;'), 'Quiet Notes');
+    eq('document.title', await ev('return document.title;'), 'Silent Notes');
+    ok('brand shows Silent Notes in the sidebar', await ev('const s=document.querySelector("#screenApp .brand span"); return !!s && s.textContent === "Silent Notes";'));
     ok('test hook present', await ev('return typeof window.__notes === "object" && typeof window.__notes.state === "function";'));
     eq('screen is welcome', await screenNow(), 'welcome');
     ok('welcome visible, lock + app hidden', await ev('const w=document.getElementById("screenWelcome"),l=document.getElementById("screenLock"),a=document.getElementById("screenApp"); return !w.hidden && l.hidden && a.hidden;'));
@@ -507,7 +508,7 @@ const FIX_PASS = 'backup-fixture-pass';
     await click('#btnExport');
     ok('export shows an encrypted-backup toast', await api.poll('[...document.querySelectorAll(".toast")].some(t => t.textContent.indexOf("encrypted backup") >= 0)', 4000) > 0);
     const exportInfo = await ev('return window.__notes.exportBackup();');
-    ok('export builder returns dated filename + envelope text', /^quiet-notes-backup-\d{4}-\d{2}-\d{2}\.json$/.test(exportInfo.filename) && exportInfo.text === await raw(), exportInfo.filename);
+    ok('export builder returns dated filename + envelope text', /^silent-notes-backup-\d{4}-\d{2}-\d{2}\.json$/.test(exportInfo.filename) && exportInfo.text === await raw(), exportInfo.filename);
     ok('exported text is the encrypted envelope', JSON.parse(exportInfo.text).mode === 'encrypted' && exportInfo.text.indexOf('Grocery') < 0);
     if (!LIVE) {
       let dlFile = null;
@@ -655,8 +656,8 @@ const FIX_PASS = 'backup-fixture-pass';
       ok('link[rel=manifest] resolves to manifest.webmanifest', await ev('const l=document.querySelector(\'link[rel="manifest"]\'); return !!l && /\\/manifest\\.webmanifest$/.test(l.href);'), await ev('return (document.querySelector(\'link[rel="manifest"]\')||{href:"none"}).href;'));
       await ev('navigator.serviceWorker.ready.then(function (r) { window.__swr = r; return true; }); return true;');
       ok('service worker registers and reaches activated', await api.poll('!!window.__swr && !!window.__swr.active && window.__swr.active.state === "activated"', 10000) > 0, await ev('return window.__swr && window.__swr.active ? window.__swr.active.state : "none";'));
-      ok('service worker scope is the app root', await ev('return !!window.__swr && /\\/quiet-notes\\/$/.test(window.__swr.scope);'), await ev('return window.__swr ? window.__swr.scope : "no swr";'));
-      await ev('caches.open("quiet-notes-v1").then(function (c) { return c.match("./index.html"); }).then(function (r) { window.__cachedIndex = !!r; }); return true;');
+      ok('service worker scope is the app root (/silent-notes/)', await ev('return !!window.__swr && /\\/silent-notes\\/$/.test(window.__swr.scope) && window.__swr.scope === location.origin + "/silent-notes/";'), await ev('return window.__swr ? window.__swr.scope : "no swr";'));
+      await ev('caches.open("silent-notes-v1").then(function (c) { return c.match("./index.html"); }).then(function (r) { window.__cachedIndex = !!r; }); return true;');
       ok('service worker precached ./index.html', await api.poll('window.__cachedIndex === true', 5000) > 0);
       await api.send('Page.reload', {});
       await new Promise(r => setTimeout(r, 1200));

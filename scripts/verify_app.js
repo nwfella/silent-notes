@@ -215,7 +215,7 @@ ok('manifest.webmanifest exists', !!manifestBuf);
 let manifest = null;
 try { manifest = JSON.parse(manifestBuf.toString('utf8')); } catch (e) { manifest = null; }
 ok('manifest parses as a JSON object', !!manifest && typeof manifest === 'object' && !Array.isArray(manifest));
-eq('manifest name / short_name', [manifest && manifest.name, manifest && manifest.short_name], ['Quiet Notes', 'Quiet Notes']);
+eq('manifest name / short_name', [manifest && manifest.name, manifest && manifest.short_name], ['Silent Notes', 'Silent Notes']);
 ok('manifest description present', !!(manifest && manifest.description && manifest.description.length > 30));
 eq('manifest display standalone, start_url, scope and id at ./', [manifest && manifest.display, manifest && manifest.start_url, manifest && manifest.scope, manifest && manifest.id], ['standalone', './', './', './']);
 ok('manifest theme_color + background_color are hex', !!(manifest && /^#[0-9a-f]{6}$/i.test(manifest.theme_color) && /^#[0-9a-f]{6}$/i.test(manifest.background_color)));
@@ -241,6 +241,13 @@ ok('index registers sw.js only over http(s) when serviceWorker exists', /'servic
 ok('sw registers immediately at boot (no load listener) and swallows failure', /try \{ navigator\.serviceWorker\.register\('sw\.js'\)\.catch\(function \(\) \{[\s\S]*?\}\); \} catch \(e\) \{\}/.test(html) && !/addEventListener\('load', function \(\) \{\s*navigator\.serviceWorker/.test(html));
 ok('sw registration lives in the DOM layer (after CORE-END)', html.indexOf("serviceWorker.register('sw.js')") > ce);
 ok('index references no icon/sw paths besides the manifest link', !/icon-192|icon-512|icon-maskable/.test(html) && !/sw\.js/.test(html.replace(/register\('sw\.js'\)/g, '')));
+
+/* app rename: display name is Silent Notes everywhere; on-disk compat ids keep their old spelling */
+ok('no old display name "Quiet Notes" left in the app or manifest', !/Quiet Notes/.test(html) && !/Quiet Notes/.test((rdFile('manifest.webmanifest') || '').toString('utf8')));
+ok('app name shown as "Silent Notes" (title, brand x4, dialog footer)', (html.match(/<title>Silent Notes<\/title>/) || []).length === 1 && (html.match(/<span>Silent Notes<\/span>/g) || []).length === 4 && /dlg-foot">Silent Notes · works offline/.test(html));
+ok('rename kept the on-disk compat ids (vault key, format, theme key, payload app)', html.indexOf("'quiet-notes/vault/v1'") > 0 && html.indexOf("'quietnotes.vault/1'") > 0 && html.indexOf("'quiet-notes.theme'") > 0 && html.indexOf("app: 'quiet-notes'") > 0);
+ok('export filename uses the new name', /const filename = 'silent-notes-backup-' \+ dateStamp\(\) \+ '\.json'/.test(html));
+ok('sw cache uses the new prefix', /const CACHE = 'silent-notes-v1'/.test(swSrc));
 
 /* ============ 2. CORE pure helpers ============ */
 console.log('\n[2] CORE helpers');

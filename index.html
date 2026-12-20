@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Quiet Notes</title>
+<title>Silent Notes</title>
 <meta name="theme-color" content="#f5f4f0">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f5d50'/%3E%3Cpath d='M10 10h12M10 16h12M10 22h7' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <script>
@@ -204,7 +204,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   <section id="screenWelcome" class="screen center" hidden>
     <div class="card">
       <div id="welcomeHome">
-        <div class="brand"><svg class="mark-lg" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="3" width="22" height="26" rx="4"/><path d="M11 11h10M11 16h10M11 21h6"/></svg><span>Quiet Notes</span></div>
+        <div class="brand"><svg class="mark-lg" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="3" width="22" height="26" rx="4"/><path d="M11 11h10M11 16h10M11 21h6"/></svg><span>Silent Notes</span></div>
         <h1>Notes that stay on your device.</h1>
         <p class="lead">Saved in this browser only. No account, no cloud, no tracking — nothing ever leaves this page.</p>
         <p id="welcomeWarn" class="banner" hidden></p>
@@ -221,7 +221,7 @@ button,input,select,textarea{font:inherit;color:inherit}
       </div>
 
       <div id="welcomeEnc" hidden>
-        <div class="brand"><svg class="mark-lg" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="3" width="22" height="26" rx="4"/><path d="M11 11h10M11 16h10M11 21h6"/></svg><span>Quiet Notes</span></div>
+        <div class="brand"><svg class="mark-lg" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="3" width="22" height="26" rx="4"/><path d="M11 11h10M11 16h10M11 21h6"/></svg><span>Silent Notes</span></div>
         <h1>Protect your notes.</h1>
         <p class="lead">Your notes are encrypted with a key derived from this passphrase. There is no way to recover them if you forget it.</p>
         <form id="formWelcomeEnc" novalidate>
@@ -256,7 +256,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   <!-- ============ LOCK ============ -->
   <section id="screenLock" class="screen center" hidden>
     <div class="card">
-      <div class="brand"><svg class="mark-lg" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="3" width="22" height="26" rx="4"/><path d="M11 11h10M11 16h10M11 21h6"/></svg><span>Quiet Notes</span></div>
+      <div class="brand"><svg class="mark-lg" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="3" width="22" height="26" rx="4"/><path d="M11 11h10M11 16h10M11 21h6"/></svg><span>Silent Notes</span></div>
       <h1>This vault is locked.</h1>
       <p class="lead">Enter your passphrase to decrypt your notes in this tab.</p>
       <form id="formLock" novalidate>
@@ -282,7 +282,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   <main id="screenApp" class="workspace" hidden>
     <aside class="sidebar">
       <header class="side-head">
-        <div class="brand"><svg viewBox="0 0 32 32" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="3" width="22" height="26" rx="4"/><path d="M11 11h10M11 16h10M11 21h6"/></svg><span>Quiet Notes</span></div>
+        <div class="brand"><svg viewBox="0 0 32 32" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="3" width="22" height="26" rx="4"/><path d="M11 11h10M11 16h10M11 21h6"/></svg><span>Silent Notes</span></div>
         <div class="side-head-actions">
           <button type="button" class="icon-btn" id="btnLock" aria-label="Lock now" title="Lock now" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
           <button type="button" class="icon-btn" id="btnSettings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -359,7 +359,7 @@ button,input,select,textarea{font:inherit;color:inherit}
     <div class="set-text"><div class="set-label">Turn off encryption</div><div class="set-sub">Notes will be saved unencrypted in this browser.</div></div>
     <button type="button" class="btn ghost danger-text" id="btnDisableEnc">Turn off</button>
   </div>
-  <p class="dlg-foot">Quiet Notes · works offline · vault format quietnotes.vault/1</p>
+  <p class="dlg-foot">Silent Notes · works offline · vault format quietnotes.vault/1</p>
 </dialog>
 
 <dialog id="dlgEnable" class="dlg">
@@ -1319,7 +1319,7 @@ const CORE = (function () {
       $('dlgChange').close();
       setStatus('Saved');
       renderList();
-      toast('Passphrase updated. Use the new one next time you open Quiet Notes.');
+      toast('Passphrase updated. Use the new one next time you open Silent Notes.');
     } catch (e) {
       errEl.textContent = e && e.code === 'WRONG_PASSPHRASE' ? 'Current passphrase is wrong. Nothing was changed.' : ('Could not change passphrase: ' + ((e && e.message) || e));
       errEl.hidden = false;
@@ -1346,7 +1346,7 @@ const CORE = (function () {
     let env;
     try { env = JSON.parse(raw); } catch (e) { env = null; }
     if (!env) { toast('There is nothing to export yet.', 'err'); return null; }
-    const filename = 'quiet-notes-backup-' + dateStamp() + '.json';
+    const filename = 'silent-notes-backup-' + dateStamp() + '.json';
     downloadText(filename, raw, 'application/json');
     if (env.mode === 'encrypted') toast('Downloaded an encrypted backup.');
     else toast('Downloaded a backup — it is NOT encrypted.', 'warn');
@@ -1393,7 +1393,7 @@ const CORE = (function () {
     let env = null;
     try { env = JSON.parse(text); } catch (e) { env = null; }
     const v = env ? C.validateEnvelope(env) : { ok: false, error: 'not JSON' };
-    if (!v.ok) { toast('That file is not a valid Quiet Notes backup (' + v.error + ').', 'err'); return; }
+    if (!v.ok) { toast('That file is not a valid Silent Notes backup (' + v.error + ').', 'err'); return; }
     if (env.mode === 'encrypted') {
       pendingImport = env;
       $('formImport').reset();

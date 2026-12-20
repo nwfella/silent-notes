@@ -1,8 +1,8 @@
-# Quiet Notes
+# Silent Notes
 
 A super clean, single-file note-taking webapp. Everything is stored in your browser and — optionally — encrypted with a passphrase you choose. No account, no server, no cloud, no dependencies.
 
-**[Open Quiet Notes](https://nwfella.github.io/quiet-notes/)** — or save `index.html` and double-click it. It works offline from `file://`.
+**[Open Silent Notes](https://nwfella.github.io/silent-notes/)** — or save `index.html` and double-click it. It works offline from `file://`.
 
 ## What it does
 
@@ -26,7 +26,7 @@ A super clean, single-file note-taking webapp. Everything is stored in your brow
 | Schlibskhuns Honey | `amber` | Dark amber/brown, low blue light — every surface and ink satisfies blue < red |
 | Blue Tao | `blue` | Deep blue surfaces, sky-blue accent — key surfaces satisfy blue > red |
 
-Every colour in the app is a CSS custom property; each theme overrides the complete token set and declares its own `color-scheme`, so native controls (inputs, selects, scrollbars) follow. The choice is stored under its own key (`quiet-notes.theme`), **separate from the vault** — changing theme never rewrites, re-encrypts, or touches your notes, and the theme still applies on the lock screen. A tiny script in `<head>` applies the saved theme before first paint; the `<meta name="theme-color">` follows the palette. An unknown stored value silently falls back to Light.
+Every colour in the app is a CSS custom property; each theme overrides the complete token set and declares its own `color-scheme`, so native controls (inputs, selects, scrollbars) follow. The choice is stored under its own key (`quiet-notes.theme`), **separate from the vault** — changing theme never rewrites, re-encrypts, or touches your notes, and the theme still applies on the lock screen. A tiny script in `<head>` applies the saved theme before first paint; the `<meta name="theme-color">` follows the palette. An unknown stored value silently falls back to Light. (Internal keys — `quiet-notes.theme`, `quiet-notes/vault/v1` and the `quietnotes.vault/1` format — keep their original spelling so notes and preferences saved before the rename keep working.)
 
 ## Encryption, concretely
 
@@ -43,9 +43,9 @@ What's inside the encrypted blob: all notes plus your settings (unlock strength,
 
 ## Use it locally — fully offline
 
-**Option A — save the page from the live site (easiest).** Open <https://nwfella.github.io/quiet-notes/>, press **Ctrl+S** (Cmd+S on macOS) and choose "Webpage, HTML only". You get one file, e.g. `quiet-notes.html`.
+**Option A — save the page from the live site (easiest).** Open <https://nwfella.github.io/silent-notes/>, press **Ctrl+S** (Cmd+S on macOS) and choose "Webpage, HTML only". You get one file, e.g. `silent-notes.html`.
 
-**Option B — download it from GitHub.** Open [`index.html`](https://github.com/nwfella/quiet-notes/blob/main/index.html), click **Raw**, then save the page as `quiet-notes.html`. Or `git clone https://github.com/nwfella/quiet-notes` and use the `index.html` in the repo.
+**Option B — download it from GitHub.** Open [`index.html`](https://github.com/nwfella/silent-notes/blob/main/index.html), click **Raw**, then save the page as `silent-notes.html`. Or `git clone https://github.com/nwfella/silent-notes` and use the `index.html` in the repo.
 
 **Option C — already have the file?** Anything ending in `.html` works — no build step, no `npm install`, no assets beside it.
 
@@ -53,7 +53,7 @@ Then:
 
 1. **Double-click the file.** It opens in Chrome, Edge or Firefox (Safari untested on `file://`). No server, no installation, no internet — turn Wi-Fi off and it keeps working.
 2. **Write.** Notes autosave to that browser's local storage as you type.
-3. **Keep a backup.** Settings (gear) → **Export** downloads `quiet-notes-backup-YYYY-MM-DD.json` — encrypted if your vault is encrypted.
+3. **Keep a backup.** Settings (gear) → **Export** downloads `silent-notes-backup-YYYY-MM-DD.json` — encrypted if your vault is encrypted.
 
 Good to know:
 
@@ -72,9 +72,9 @@ Two ways — pick by what you want.
 
 Use the hosted copy — Android only installs apps from an `https://` address, not from a local file:
 
-1. On the phone, open **Chrome** and go to <https://nwfella.github.io/quiet-notes/>. Let it finish loading once while online.
+1. On the phone, open **Chrome** and go to <https://nwfella.github.io/silent-notes/>. Let it finish loading once while online.
 2. Tap the **⋮** menu → **Install app** (newer Chrome) or **Add to Home screen** (older Chrome) → confirm **Install** / **Add**.
-3. The Quiet Notes icon — green square, three white lines — is now in your app drawer and on the home screen.
+3. The Silent Notes icon — green square, three white lines — is now in your app drawer and on the home screen.
 4. Open it from the icon: it runs full screen, no address bar, and **works with no connection** — the service worker cached the page, manifest and icons on that first load.
 
 Worth knowing:
@@ -143,7 +143,7 @@ scripts/make_icons.js      dev helper: renders the icon PNGs with headless Chrom
 ```bash
 node scripts/verify_app.js       # static, palettes (token parity, WCAG floors, warm rule) + crypto/format core
 node scripts/browser_check.js    # real browser: welcome, notes, encryption, themes, import/export, mobile
-node scripts/browser_check.js --url=https://nwfella.github.io/quiet-notes/   # gate the live deploy
+node scripts/browser_check.js --url=https://nwfella.github.io/silent-notes/   # gate the live deploy
 ```
 
 The browser gate independently re-implements PBKDF2 + AES-GCM in Node: it decrypts what the page wrote to storage, exports, and imports a backup built by the gate's own encryptor (not the app's). For themes it reads **computed** colours in every theme (page, sidebar, primary button, mode chip, selected note), asserts the contrast floors per theme, checks Schlibskhuns Honey's blue < red and Blue Tao's blue > red on rendered surfaces, verifies the display names in all three pickers, verifies theme state persists across reload, falls back on bogus stored values, and never touches the vault bytes. Theme **display names** (`Schlibskhuns Honey`, `Blue Tao`) live in the option labels and the `THEMES` map; the stable ids (`amber`, `blue`) stay in `data-theme` and storage. On the live URL the gate also checks the manifest link, waits for `sw.js` to activate and precache, reloads under its control, then **emulates going offline and reloads** — asserting the app still boots from the cache.

@@ -1,8 +1,8 @@
-/* Quiet Notes service worker — only registered on https/http (GitHub Pages).
+/* Silent Notes service worker — only registered on https/http (GitHub Pages).
    Makes the installed app open offline: network-first for the page so updates arrive,
    falling back to the cached copy when there is no connection. */
 'use strict';
-const CACHE = 'quiet-notes-v1';
+const CACHE = 'silent-notes-v1';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', (event) => {

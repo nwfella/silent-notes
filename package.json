@@ -1,5 +1,5 @@
 {
-  "name": "quiet-notes",
+  "name": "silent-notes",
   "version": "1.0.0",
   "description": "Single-file, offline note-taking webapp with selectable local encryption (AES-256-GCM, PBKDF2).",
   "private": true,

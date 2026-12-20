@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const { withPage, sleep } = require('./cdp');
 
-const OUT = path.join(os.tmpdir(), 'quiet-notes-shots');
+const OUT = path.join(os.tmpdir(), 'silent-notes-shots');
 fs.mkdirSync(OUT, { recursive: true });
 const url = 'file:///' + path.resolve(__dirname, '..', 'index.html').replace(/\\/g, '/');
 

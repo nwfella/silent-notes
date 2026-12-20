@@ -1,6 +1,6 @@
 {
-  "name": "Quiet Notes",
-  "short_name": "Quiet Notes",
+  "name": "Silent Notes",
+  "short_name": "Silent Notes",
   "description": "A super clean, single-file note-taking webapp. Notes stay in your browser, optionally encrypted with a passphrase you choose. No account, no server, works offline.",
   "id": "./",
   "start_url": "./",
