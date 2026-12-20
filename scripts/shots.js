@@ -30,6 +30,11 @@ const url = 'file:///' + path.resolve(__dirname, '..', 'index.html').replace(/\\
     await type('#themeSelectWelcome', 'paper');
     await ev('document.getElementById("choiceEnc").click(); return true;');
     await shot('02-welcome-enc');
+    /* eyeball reveal on the welcome passphrase form */
+    await type('#wePass', 'correct horse battery');
+    await ev('document.querySelector(\'.pw-eye[data-for="wePass"]\').click(); return true;');
+    await shot('02b-welcome-enc-revealed');
+    await ev('document.querySelector(\'.pw-eye[data-for="wePass"]\').click(); return true;');
     await ev('document.getElementById("btnWelcomeBack").click(); document.getElementById("choicePlain").click(); return true;');
     await api.poll('window.__notes.state().screen === "app"');
     await ev('document.getElementById("btnNewNote").click(); return true;');

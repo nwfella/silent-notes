@@ -12,6 +12,7 @@ A super clean, single-file note-taking webapp. Everything is stored in your brow
   - **Passphrase-protected** — encrypted at rest with AES-256-GCM. You pick the passphrase and the unlock strength.
 - Switch between the two at any time in Settings (with your passphrase), including changing the passphrase.
 - Lock button + automatic lock after idle (5 min / 15 min / never). Closing the tab always locks.
+- **Eyeball toggle on every passphrase field** — click the eye at the right of the box to show exactly what you typed (welcome, unlock, enable, change, disable and import dialogs). Each field toggles on its own; everything re-masks on lock and when a dialog closes.
 - Export an encrypted (or plain, if that's your mode) backup file and import it on the same or another device.
 - **Four colour themes**: Light (default), Dark, **Schlibskhuns Honey** (warm amber, blue channel kept below red on every surface and ink), and **Blue Tao** (deep blue surfaces with a sky-blue accent). Pick it in Settings, or on the welcome / lock screen.
 - **Its own icon on an Android phone**: installed from the hosted copy it gets a launcher icon, opens full screen without browser UI, and works offline after the first load. See [Put it on your Android home screen](#put-it-on-your-android-home-screen).
@@ -133,8 +134,8 @@ index.html            the whole app (zero dependencies, no build step)
 manifest.webmanifest  web app manifest: name, colours, icons, standalone (hosted copy only)
 sw.js                 service worker: network-first page, offline fallback (hosted copy only)
 icon-192.png  icon-512.png  icon-maskable-512.png   launcher icons
-scripts/verify_app.js      tier 1: static checks, theme palettes/contrast, manifest/icons/sw + CORE crypto/helpers in Node (187 assertions)
-scripts/browser_check.js   tier 2: headless Chrome over CDP — full journeys + computed-style theme gates + live install/offline test (236 assertions local)
+scripts/verify_app.js      tier 1: static checks, theme palettes/contrast, manifest/icons/sw, eyeball toggles + CORE crypto/helpers in Node (198 assertions)
+scripts/browser_check.js   tier 2: headless Chrome over CDP — full journeys + computed-style theme gates + live install/offline test (257 assertions local)
 scripts/cdp.js             tiny CDP driver (no npm deps)
 scripts/shots.js           dev helper: capture each screen and theme to PNG
 scripts/make_icons.js      dev helper: renders the icon PNGs with headless Chrome canvas

@@ -59,6 +59,15 @@ ok('[hidden] display none !important', /\[hidden\]\{display:none!important\}/.te
 ok('test hook exposed on window', /window\.__notes\s*=/.test(html));
 ok('boot() called at end', /boot\(\);\s*\}\)\(\);/.test(html));
 
+/* passphrase eyeball toggles */
+const pwFields = html.match(/<input\b[^>]*type="password"[^>]*>/g) || [];
+ok('10 passphrase fields, each with an id', pwFields.length === 10 && pwFields.every(t => /\bid="[^"]+"/.test(t)), pwFields.length + ' fields');
+ok('eyeball CSS present, token-only colours, input padded for the button', /\.pw-wrap\{position:relative\}/.test(html) && /\.pw-wrap \.text-input\{padding-right:44px\}/.test(html) && /\.pw-eye\{position:absolute[^}]*var\(--muted\)/.test(html) && /\.pw-eye:hover\{background:var\(--hover\);color:var\(--ink\)\}/.test(html));
+ok('eyeball JS wraps every password input and adds a labelled type=button toggle', /function initPwEyes\(\)/.test(html) && /querySelectorAll\('input\[type="password"\]'\)/.test(html) && /btn\.type = 'button'/.test(html) && /btn\.setAttribute\('data-for', input\.id\)/.test(html) && /aria-pressed/.test(html));
+ok('toggle swaps password<->text with eye<->eye-off icons and matching aria labels', /input\.type = show \? 'text' : 'password'/.test(html) && /'Hide passphrase' : 'Show passphrase'/.test(html) && /const EYE_ON = '<svg/.test(html) && /const EYE_OFF = '<svg/.test(html) && /btn\.innerHTML = show \? EYE_OFF : EYE_ON/.test(html));
+ok('eyeballs re-mask on lock/welcome screens, welcome Back and all dialog closes', /if \(name !== 'app'\) resetPwEyes\(\);/.test(html) && (html.match(/resetPwEyes\(\);/g) || []).length === 6 && /btnWelcomeBack'\)\.addEventListener\('click', function \(\) \{[\s\S]{0,220}resetPwEyes\(\); \}\);/.test(html));
+ok('initPwEyes runs at startup and a click returns focus to the field', /initPwEyes\(\);/.test(html) && /setPwEye\(btn, input, input\.type === 'password'\);\s*input\.focus\(\);/.test(html));
+
 /* every literal $("id") resolves to markup */
 const usedIds = new Set();
 const idRe = /\$\('([a-zA-Z0-9_-]+)'\)/g;
